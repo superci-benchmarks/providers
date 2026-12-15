@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from plan import PROFILES, SUITE, WORKLOADS, reservation
-from measure import PHASES
+from measure import PHASES, PREVIOUS_LOCK, RESTORES
 from telemetry import COUNTERS
 
 NUMBERS = {"user_s", "sys_s", "rss_kib", "blocks_in", "blocks_out", "major_faults",
@@ -51,7 +51,7 @@ def receipt(path, hardware_only=False):
             if counters:
                 p["resources"] = counters
             phases[key] = p
-    if raw.get("lock") is not None and raw["lock"] not in [w["lock_sha256"] for w in WORKLOADS.values()]:
+    if raw.get("lock") is not None and raw["lock"] not in [PREVIOUS_LOCK, *(w["lock_sha256"] for w in WORKLOADS.values())]:
         raise ValueError("Unrecognized lockfile")
     return dict(machine=hardware, phases=phases, lock=raw.get("lock"), tests=raw["tests"],
                 cache_kib=raw["cache_kib"], restored=raw["restored"])
@@ -88,9 +88,9 @@ def outcome(job, sample, spec, work, state):
         return "missing"
     if job.get("conclusion") != "success":
         return job.get("conclusion") or "incomplete"
-    if not sample or sample.get("lock") != work["lock_sha256"] or sample["tests"] == 0:
+    if not sample or sample.get("lock") != (PREVIOUS_LOCK if state == "prefix" else work["lock_sha256"]) or sample["tests"] == 0:
         return "invalid"
-    if sample["restored"] != (state == "warm"):
+    if sample["restored"] != (state in RESTORES):
         return "unverified-cache"
     if any(sample["phases"].get(s, {}).get("exit") != 0 for s in PHASES):
         return "invalid"
@@ -112,7 +112,7 @@ def collect(pairs, jobs, run, folder):
     for pair in pairs:
         key, project = pair["provider"], pair["project"]
         spec, work = PROFILES[key], WORKLOADS[project]
-        for state in SUITE["cache_states"]:
+        for state in pair.get("states", SUITE["cache_states"]):
             name = f"bench-{key}-{project}-{state}"
             job = indexed.get(name, {})
             sample_path = folder / f"sample-{run['attempt']}-{key}-{project}-{state}" / "sample.json"
@@ -121,8 +121,8 @@ def collect(pairs, jobs, run, folder):
                 status = outcome(job, sample, spec, work, state)
             except (ValueError, KeyError, TypeError, OSError):
                 sample, status = None, "invalid"
-            if state == "warm" and status == "success":
-                cold = rows[-1]
+            if state in RESTORES and status == "success":
+                cold = rows[0] if "states" in pair else rows[-1]
                 if cold["status"] != "success" or cold["sample"]["tests"] != sample["tests"]:
                     status = "unpaired"
             started, ended = job.get("started_at"), job.get("completed_at")
@@ -131,7 +131,7 @@ def collect(pairs, jobs, run, folder):
                 status = "invalid"
             steps = {s["name"]: milliseconds(s.get("started_at"), s.get("completed_at"))
                      for s in job.get("steps", []) if s["name"] in
-                     ("Source", "Toolchain", "Restore", "Save", "Workload", "Node")
+                     ("Source", "Toolchain", "Restore", "Save", "Workload", "Node", "Pack", "Upload", "Download", "Extract")
                      and s.get("conclusion") != "skipped"}
             rate = rate_at(spec, (started or run["at"])[:10])
             rows.append(dict(

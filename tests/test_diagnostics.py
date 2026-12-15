@@ -48,3 +48,17 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(prior_units("2026-12", root)["avrea"], 32000)
             raw["metrics"]["unexpected"] = "ignore me"
             self.assertEqual(submit()["status"], "invalid")
+
+    def test_cache_control_and_cross_provider(self):
+        from experiment import cache_matrix
+        pairs = cache_matrix("github", "avrea", "vue", True, ["avrea"], {})
+        self.assertEqual([p["states"][0] for p in pairs],
+                         ["seed", "disabled", "warm", "edit", "prefix", "disabled", "cross", "shared"])
+        self.assertTrue(all(p["source"] == "github" for p in pairs))
+        with self.assertRaises(ValueError):
+            cache_matrix("github", "github", "vue", False, [], {})
+        with self.assertRaises(ValueError):
+            cache_matrix("github", "avrea", "vue", True, ["avrea"], {"avrea": 11_700_000})
+        with self.assertRaises(ValueError):
+            cache_matrix("github", "avrea", "vue", False, [], {})
+        self.assertEqual(len(cache_matrix("github", "", "ripgrep", False, [], {})), 4)

@@ -14,6 +14,8 @@ import time
 from telemetry import Monitor, group
 
 ROOT = Path(__file__).resolve().parents[1]
+PREVIOUS_LOCK = "1d492523389adb227689f3492098ecb477292b499f6a43a6dccf36fe8c658753"
+RESTORES = ("warm", "prefix", "edit", "cross", "shared")
 PHASES = ("install", "build", "test")
 
 
@@ -94,11 +96,11 @@ def measure(key, state, cache_id):
     marker = payload / "completed"
     record = dict(machine=machine(), phases={}, restored=False, tests=0, cache_kib=0)
     try:
-        if state == "warm":
+        if state in RESTORES:
             if os.environ.get("CACHE_HIT") != "true" or read(marker) != cache_id:
                 raise RuntimeError("Missing or incomplete paired cache")
             record["restored"] = True
-        elif state != "cold" or payload.exists():
+        elif state not in ("cold", "disabled", "seed") or payload.exists():
             raise RuntimeError("Cold run requires an empty workspace")
         payload.mkdir(exist_ok=True)
         if sp.check_output(["git", "rev-parse", "HEAD"], cwd="source", text=True).strip() != config["sha"]:
@@ -107,6 +109,19 @@ def measure(key, state, cache_id):
         record["lock"] = hashlib.sha256(lockfile.read_bytes()).hexdigest()
         if record["lock"] != config["lock_sha256"]:
             raise RuntimeError("Unexpected lockfile")
+        if state == "prefix":
+            if key != "vue":
+                raise ValueError("Lockfile fixture is Vue-only")
+            sp.run(["patch", "--batch", "-p0", "-i", str(ROOT/"workloads/vue/previous-lock.patch")],
+                   cwd="source", check=True)
+            record["lock"] = hashlib.sha256(lockfile.read_bytes()).hexdigest()
+            if record["lock"] != PREVIOUS_LOCK:
+                raise RuntimeError("Unexpected dependency variant")
+        if state == "edit":
+            target = "packages/vue/src/index.ts" if key == "vue" else "crates/core/main.rs"
+            with Path("source", target).open("r+") as src:
+                src.seek(0, 2)
+                src.write("\n// SuperCI incremental build fixture\n")
         host = ""
         if key == "ripgrep":
             os.environ.update(CARGO_HOME=str(payload/"cargo"), CARGO_TARGET_DIR=str(payload/"target"))

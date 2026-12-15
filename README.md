@@ -111,3 +111,7 @@ public so you can check our findings and report discrepancies in an issue.
 ### Hardware diagnostics
 
 [Run a hardware profile](https://github.com/superci-benchmarks/providers/actions/workflows/hardware.yml) independently of the builds. The [methodology](methodology/README.md#hardware-diagnostics-v1) describes the CPU, memory, compression, storage and download measurements.
+
+### Cache experiments
+
+[Compare cache strategies](https://github.com/superci-benchmarks/providers/actions/workflows/cache.yml) on fresh machines, including a disabled control, source and dependency edits, and optional cross-provider transfers. See the [experiment definitions](methodology/README.md#cache-experiments-v1) and [raw observations](data/experiments).

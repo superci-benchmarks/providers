@@ -113,3 +113,19 @@ The manual [diagnostics workflow](../.github/workflows/hardware.yml) uses a sepa
 * The [probe](../tools/hardware.py) is a short diagnostic, not a sustained throughput or reliability test. Compare the same metric and version on matched profiles. Never add unlike units into a composite score.
 
 Build phases optionally include `resources` counters. Boundary reads track cgroup v2 CPU usage, throttling, I/O, OOM kills and pressure stall time. At each boundary and every 500 ms between them we sample cgroup current, anonymous and swap memory, free workspace capacity and VM available memory. Peaks are sampled lower bounds and can include other processes and file cache. The periodic sampler reports its own thread CPU microseconds. Missing counters are unavailable. Original wait4 counters and timing boundaries are retained.
+
+## Cache experiments v1
+
+The [manual cache workflow](../.github/workflows/cache.yml) runs a single project. First a seed saves its payload. The remaining jobs run one at a time in fresh workspaces. This fixed order is a diagnostic, not a randomized trial. Pick a source profile, optionally a destination profile and a shared transfer. Every leg consumes the corresponding profile's allowance.
+
+| State | What changes |
+| --- | --- |
+| seed | Empty project cache. Save using actions/cache. With shared transfer enabled this leg also packs and uploads an artifact, so never compare its whole-job time as a simple cold start. |
+| disabled | No project restore or save. Each selected profile has its own control. |
+| warm | Restore the exact key and check the seed marker. |
+| edit | Restore the exact key, append a source comment, rebuild and test. |
+| prefix | Vue only. Request a new key with a prefix fallback. Switch source-map-js references from 1.2.2 back to 1.2.1 using the reverse of vuejs/core@9f9b71c. Verify the resulting lock digest before installing. |
+| cross | Try the source key through actions/cache on a different profile. An unverified restore stops before timing the build. |
+| shared | Download the same seed payload as a tar.zst GitHub artifact, unpack and verify it on the target. This is a portable control, not a measurement of SuperCI's own cache. |
+
+Each record includes the source profile, destination profile, job and step timing, payload disk usage and the compressed cache size when visible to GitHub. Missing sizes are unknown. Restore time includes decompression unless separately measured in the shared control. A verified marker proves transfer, not compiler reuse. Provider-managed mirrors can still be active. A failed transfer does not establish a provider policy. Keep these records separate from ordinary rounds.
