@@ -1,0 +1,77 @@
+name: Measure
+on:
+  workflow_call:
+    inputs:
+      pair:
+        type: string
+        required: true
+      state:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  sample:
+    name: bench-${{ fromJSON(inputs.pair).provider }}-${{ fromJSON(inputs.pair).project }}-${{ inputs.state }}
+    runs-on: ${{ fromJSON(inputs.pair).label }}
+    timeout-minutes: ${{ fromJSON(inputs.pair).timeout }}
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      PROJECT: ${{ fromJSON(inputs.pair).project }}
+      CACHE_ID: sci-${{ github.run_id }}-${{ github.run_attempt }}-${{ fromJSON(inputs.pair).provider }}-${{ fromJSON(inputs.pair).project }}
+      STATE: ${{ inputs.state }}
+    steps:
+      - name: Harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ fromJSON(inputs.pair).repository }}
+          ref: ${{ fromJSON(inputs.pair).sha }}
+          persist-credentials: false
+          path: source
+      - name: Node
+        if: env.PROJECT == 'vue'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ fromJSON(inputs.pair).node }}
+          package-manager-cache: false
+      - name: Toolchain
+        env:
+          PNPM_VERSION: ${{ fromJSON(inputs.pair).pnpm }}
+          RUST_VERSION: ${{ fromJSON(inputs.pair).rust }}
+        run: |
+          if [ "$PROJECT" = vue ]; then
+            npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tool" "pnpm@$PNPM_VERSION"
+            echo "$RUNNER_TEMP/tool/node_modules/.bin" >> "$GITHUB_PATH"
+          else
+            rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+            echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+          fi
+      - name: Restore
+        if: env.STATE == 'warm'
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: payload
+          key: ${{ env.CACHE_ID }}
+      - name: Workload
+        env:
+          CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+        run: python3 tools/measure.py "$PROJECT" "$STATE" "$CACHE_ID"
+      - name: Save
+        if: env.STATE == 'cold'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: payload
+          key: ${{ env.CACHE_ID }}
+      - name: Receipt
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sample-${{ github.run_attempt }}-${{ fromJSON(inputs.pair).provider }}-${{ fromJSON(inputs.pair).project }}-${{ inputs.state }}
+          path: sample.json
+          if-no-files-found: warn
+          retention-days: 2

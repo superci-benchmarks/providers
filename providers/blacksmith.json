@@ -1,0 +1,23 @@
+{
+  "provider": "blacksmith",
+  "name": "Blacksmith",
+  "label": "blacksmith-4vcpu-ubuntu-2404",
+  "os": "ubuntu-24.04",
+  "arch": "x86_64",
+  "cores": 4,
+  "ram_gib": 16,
+  "rates": [
+    {
+      "observed_on": "2026-12-15",
+      "effective_from": null,
+      "scope": "after-free-allowance",
+      "usd_per_minute": "0.008",
+      "billing_increment_s": 60,
+      "source": "https://www.blacksmith.sh/pricing"
+    }
+  ],
+  "allowance": {
+    "monthly_minutes": 3000,
+    "units_per_minute": 2
+  }
+}

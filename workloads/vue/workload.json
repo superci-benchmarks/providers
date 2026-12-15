@@ -1,0 +1,34 @@
+{
+  "repository": "vuejs/core",
+  "sha": "cbd95955a5362b44060908f6e28ad447c3031b8a",
+  "lock": "pnpm-lock.yaml",
+  "node": "24.21.0",
+  "pnpm": "12.16.1",
+  "install": [
+    "pnpm",
+    "install",
+    "--frozen-lockfile",
+    "--store-dir",
+    "../payload/store"
+  ],
+  "build": [
+    "pnpm",
+    "run",
+    "build"
+  ],
+  "test": [
+    "pnpm",
+    "exec",
+    "vitest",
+    "run",
+    "--project",
+    "unit*",
+    "--reporter=json",
+    "--outputFile=../tests.json"
+  ],
+  "version": 1,
+  "cache_paths": [
+    "store"
+  ],
+  "lock_sha256": "3e0a6334e0078e9cd32bb26c92198dfa72995ac999a3a2e34ee83199d14177b3"
+}

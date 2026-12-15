@@ -1,0 +1,33 @@
+{
+  "repository": "BurntSushi/ripgrep",
+  "sha": "178cc027e283fd965cb72d0a7395b219eada170c",
+  "lock": "Cargo.lock",
+  "rust": "1.98.0",
+  "install": [
+    "cargo",
+    "fetch",
+    "--locked",
+    "--target",
+    "{host}"
+  ],
+  "build": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline"
+  ],
+  "test": [
+    "cargo",
+    "test",
+    "--workspace",
+    "--locked",
+    "--offline"
+  ],
+  "version": 1,
+  "cache_paths": [
+    "cargo/registry",
+    "target"
+  ],
+  "lock_sha256": "bf918d72d563dd706beacb4e258106102c14fbc2f85272f1f749a5044e3c3f43"
+}

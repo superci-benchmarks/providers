@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "workloads": [
+    "vue",
+    "ripgrep"
+  ],
+  "providers": [
+    "github",
+    "blacksmith",
+    "blacksmith-2"
+  ],
+  "cache_states": [
+    "cold",
+    "warm"
+  ]
+}

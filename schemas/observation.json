@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CI provider job attempt",
+  "$defs": {
+    "phase": {
+      "type": "object",
+      "required": [
+        "user_s",
+        "sys_s",
+        "rss_kib",
+        "blocks_in",
+        "blocks_out",
+        "major_faults",
+        "minor_faults",
+        "ms",
+        "rx_bytes",
+        "tx_bytes",
+        "exit"
+      ],
+      "properties": {
+        "user_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sys_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rss_kib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocks_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocks_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "major_faults": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minor_faults": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rx_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tx_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exit": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema",
+    "run_id",
+    "attempt",
+    "harness",
+    "at",
+    "methodology",
+    "provider",
+    "profile",
+    "label",
+    "cores",
+    "ram_gib",
+    "project",
+    "revision",
+    "workload_version",
+    "state",
+    "cache_action",
+    "status",
+    "job_id",
+    "job_url",
+    "started_at",
+    "queue_ms",
+    "duration_ms",
+    "steps_ms",
+    "rate",
+    "estimated_list_usd",
+    "reserved_units",
+    "sample"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "harness": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "methodology": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "provider": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "cores": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ram_gib": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "project": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workload_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "state": {
+      "enum": [
+        "cold",
+        "warm"
+      ]
+    },
+    "cache_action": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "job_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "job_url": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "started_at": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "queue_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "duration_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "steps_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0
+      }
+    },
+    "rate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "observed_on",
+            "effective_from",
+            "scope",
+            "usd_per_minute",
+            "billing_increment_s",
+            "source"
+          ],
+          "properties": {
+            "observed_on": {
+              "type": "string"
+            },
+            "effective_from": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "scope": {
+              "type": "string"
+            },
+            "usd_per_minute": {
+              "type": "string"
+            },
+            "billing_increment_s": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "estimated_list_usd": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "reserved_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "machine",
+            "phases",
+            "lock",
+            "tests",
+            "cache_kib",
+            "restored"
+          ],
+          "properties": {
+            "machine": {
+              "type": "object",
+              "required": [
+                "arch",
+                "kernel",
+                "image",
+                "cpu",
+                "os",
+                "ram_mib",
+                "free_mib",
+                "cores"
+              ],
+              "properties": {
+                "arch": {
+                  "type": "string"
+                },
+                "kernel": {
+                  "type": "string"
+                },
+                "image": {
+                  "type": "string"
+                },
+                "cpu": {
+                  "type": "string"
+                },
+                "os": {
+                  "type": "string"
+                },
+                "ram_mib": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "free_mib": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cores": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "phases": {
+              "type": "object",
+              "properties": {
+                "install": {
+                  "$ref": "#/$defs/phase"
+                },
+                "build": {
+                  "$ref": "#/$defs/phase"
+                },
+                "test": {
+                  "$ref": "#/$defs/phase"
+                }
+              },
+              "additionalProperties": false
+            },
+            "lock": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "tests": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_kib": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "restored": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
