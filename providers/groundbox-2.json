@@ -1,0 +1,23 @@
+{
+  "provider": "groundbox",
+  "name": "Groundbox",
+  "label": "groundbox-2vcpu-ubuntu-2404",
+  "os": "ubuntu-24.04",
+  "arch": "x86_64",
+  "cores": 2,
+  "ram_gib": 8,
+  "rates": [
+    {
+      "observed_on": "2026-12-15",
+      "effective_from": null,
+      "scope": "after-free-allowance",
+      "usd_per_minute": "0.0035",
+      "billing_increment_s": 1,
+      "source": "https://groundbox.dev/docs/ci/labels"
+    }
+  ],
+  "allowance": {
+    "monthly_minutes": 3000,
+    "units_per_minute": 1
+  }
+}

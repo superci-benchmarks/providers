@@ -17,6 +17,12 @@ def differences(catalog, observed):
         provider = catalog["providers"][spec["provider"]]
         matches = [p for p in provider["profiles"] if p["label"] == spec["label"]
                    and p["scope"] in ("public", "any")]
+        if profile in SUITE.get("benchmark_only", ()):
+            if matches:
+                yield f"{profile}: now available in the router, review before removing benchmark_only"
+            if any(spec["allowance"].get(k) != v for k, v in provider["allowance"].items()):
+                yield f"{profile}: allowance changed"
+            continue
         if len(matches) != 1:
             yield f"{profile}: expected one public profile for {spec['label']}"
             continue
@@ -49,4 +55,6 @@ if __name__ == "__main__":
         diff.append("Snapshot digest differs from suite.json. Review the export before repinning.")
     if diff:
         sys.exit("\n".join(diff))
-    print(f"{len(PROFILES)} profiles match the reviewed {args.snapshot.stem} SuperCI catalog")
+    extra = SUITE.get("benchmark_only", [])
+    print(f"{len(PROFILES) - len(extra)} profiles match the reviewed {args.snapshot.stem} "
+          f"SuperCI catalog. Benchmark-only profiles: {', '.join(extra)}")

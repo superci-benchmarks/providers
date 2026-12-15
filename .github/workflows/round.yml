@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       profiles:
-        description: Profiles (github,blacksmith,groundbox,avrea,celesto,blacksmith-2)
+        description: Profiles (github,blacksmith,groundbox,avrea,celesto,blacksmith-2,groundbox-2,celesto-memory)
         type: string
         default: github
       workloads:

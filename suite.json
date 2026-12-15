@@ -10,11 +10,16 @@
     "blacksmith-2",
     "groundbox",
     "avrea",
-    "celesto"
+    "celesto",
+    "groundbox-2",
+    "celesto-memory"
   ],
   "cache_states": [
     "cold",
     "warm"
   ],
-  "catalog_sha256": "7b8cd5e34b624847139beb3bd5a5536ff28424b23be98272a70a16b49dedcf00"
+  "catalog_sha256": "7b8cd5e34b624847139beb3bd5a5536ff28424b23be98272a70a16b49dedcf00",
+  "benchmark_only": [
+    "celesto-memory"
+  ]
 }

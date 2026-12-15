@@ -54,7 +54,7 @@ class Pilot(unittest.TestCase):
     def test_pilot_sizes(self):
         self.assertEqual(len(plan("github", "all")), 2)
         enabled = {"blacksmith", "groundbox", "avrea", "celesto"}
-        self.assertEqual(len(plan("all", "all", enabled)), 12)
+        self.assertEqual(len(plan("all", "all", enabled)), 16)
         self.assertEqual(reservation(PROFILES["groundbox"], 13), 26)
         self.assertEqual(reservation(PROFILES["avrea"], 13), 104000)
         self.assertEqual(reservation(PROFILES["celesto"], 13), 6500)
@@ -73,6 +73,17 @@ class Pilot(unittest.TestCase):
             plan("blacksmith,blacksmith-2", "all", {"blacksmith"}, {"blacksmith": 2896})
         with self.assertRaises(ValueError):
             plan("avrea", "vue", {"avrea"}, {"avrea": 11_800_000})
+
+    def test_two_core_comparison(self):
+        names = "blacksmith-2,groundbox-2,celesto-memory"
+        pairs = plan(names, "all", {"blacksmith", "groundbox", "celesto"})
+        self.assertEqual(len(pairs), 6)
+        for key in names.split(","):
+            spec = PROFILES[key]
+            self.assertEqual((spec["cores"], spec["ram_gib"]), (2, 8))
+        self.assertEqual(reservation(PROFILES["celesto-memory"], 13), 8667)
+        with self.assertRaises(ValueError):
+            plan("celesto,celesto-memory", "all", {"celesto"}, {"celesto": 4_960_000})
 
     def test_trial_does_not_reset(self):
         rows = [dict(self.rows()[0], profile=k, provider=k, reserved_units=500)

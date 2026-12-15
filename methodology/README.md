@@ -65,7 +65,12 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
    gh workflow run round.yml --ref main -f profiles=github,blacksmith,groundbox,avrea -f workloads=all
    ```
 
-   Use `blacksmith-2` or `celesto` for smaller machines. Their memory differs.
+   For 2 vCPU and 8 GB, select `blacksmith-2,groundbox-2,celesto-memory`.
+   [Celesto Memory](https://celesto.ai/ci) is a benchmark-only label until it
+   appears in the router catalog. It shares the trial credit with the 4 GB
+   `celesto` profile. Minimal images may need a pinned rustup bootstrap.
+   This counts toward setup time. GitHub public Linux has no matched 2-core
+   baseline in this suite.
 3. The planner reserves 13 minutes per job, including one minute for cleanup.
    Blacksmith and [Groundbox](https://groundbox.dev/docs/ci/labels) reserve
    weighted 2-vCPU minutes. [Avrea](https://avrea.com/pricing) and
