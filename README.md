@@ -11,38 +11,42 @@ cache hit. Click a time in the latest job column to inspect the run.
 ## Results
 
 <!-- results:start -->
-[Latest round · 2026-12-15 19:54 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/attempts/1) · 5 rounds · 56 observations
+[Latest round · 2026-12-15 21:26 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/attempts/1) · 6 rounds · 88 observations
 
 | Project | Provider | Cache | Latest job | Median | Est. cost | Passed |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| ripgrep | Avrea · 4 vCPU | Cold | [43s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996416) | 43s | $0.005733 | 1/1 |
-| ripgrep | Blacksmith · 4 vCPU | Cold | [64s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996462) | 60s | $0.016 | 3/3 |
-| ripgrep | GitHub · 4 vCPU | Cold | [71s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996564) | 70.5s | $0 | 4/4 |
-| ripgrep | Groundbox · 4 vCPU | Cold | [62s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996315) | 58s | $0.007233 | 3/3 |
-| ripgrep | Blacksmith · 2 vCPU | Cold | [126s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835187042) | 126s | $0.012 | 1/1 |
-| ripgrep | Celesto · 2 vCPU | Cold | [92s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835187608) | 92s | $0.001022 | 1/1 |
-| ripgrep | Groundbox · 2 vCPU | Cold | [93s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835186355) | 93s | $0.005425 | 1/1 |
-| ripgrep | Avrea · 4 vCPU | Warm | [26s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557910) | 26s | $0.003467 | 1/1 |
-| ripgrep | Blacksmith · 4 vCPU | Warm | [45s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557554) | 37s | $0.008 | 3/3 |
-| ripgrep | GitHub · 4 vCPU | Warm | [48s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557963) | 47.5s | $0 | 4/4 |
-| ripgrep | Groundbox · 4 vCPU | Warm | [56s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557603) | 42.5s | $0.006533 | 2/3 |
-| ripgrep | Blacksmith · 2 vCPU | Warm | [72s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837406522) | 72s | $0.008 | 1/1 |
-| ripgrep | Celesto · 2 vCPU | Warm | [42s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837406852) | 42s | $0.000467 | 1/1 |
-| ripgrep | Groundbox · 2 vCPU | Warm | [66s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837406818) | 66s | $0.00385 | 1/1 |
-| Vue | Avrea · 4 vCPU | Cold | [50s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996391) | 50s | $0.006667 | 1/1 |
-| Vue | Blacksmith · 4 vCPU | Cold | [84s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996618) | 80s | $0.016 | 3/3 |
-| Vue | GitHub · 4 vCPU | Cold | [76s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996164) | 73s | $0 | 4/4 |
-| Vue | Groundbox · 4 vCPU | Cold | [73s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152858996967) | 71s | $0.008517 | 3/3 |
-| Vue | Blacksmith · 2 vCPU | Cold | [168s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835186291) | 168s | $0.012 | 1/1 |
-| Vue | Celesto · 2 vCPU | Cold | [129s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835186747) | 129s | $0.001433 | 1/1 |
-| Vue | Groundbox · 2 vCPU | Cold | [138s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152835186309) | 138s | $0.00805 | 1/1 |
-| Vue | Avrea · 4 vCPU | Warm | [46s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557536) | 46s | $0.006133 | 1/1 |
-| Vue | Blacksmith · 4 vCPU | Warm | [68s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557742) | 68s | $0.016 | 3/3 |
-| Vue | GitHub · 4 vCPU | Warm | [90s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557866) | 79s | $0 | 4/4 |
-| Vue | Groundbox · 4 vCPU | Warm | [70s](https://github.com/superci-benchmarks/providers/actions/runs/49632961728/job/152860557475) | 55s | $0.008167 | 3/3 |
-| Vue | Blacksmith · 2 vCPU | Warm | [203s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837406838) | 203s | $0.016 | 1/1 |
-| Vue | Celesto · 2 vCPU | Warm | [118s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837406770) | 118s | $0.001311 | 1/1 |
-| Vue | Groundbox · 2 vCPU | Warm | [140s](https://github.com/superci-benchmarks/providers/actions/runs/49626335415/job/152837407643) | 140s | $0.008167 | 1/1 |
+| ripgrep | Avrea · 4 vCPU | Cold | [44s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914769) | 44s | $0.005867 | 1/1 |
+| ripgrep | Blacksmith · 4 vCPU | Cold | [77s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914702) | 77s | $0.016 | 1/1 |
+| ripgrep | GitHub · 4 vCPU | Cold | [66s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924916137) | 66s | $0 | 1/1 |
+| ripgrep | Groundbox · 4 vCPU | Cold | [70s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924915044) | 70s | $0.008167 | 1/1 |
+| ripgrep | Blacksmith · 2 vCPU | Cold | [95s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914990) | 95s | $0.008 | 1/1 |
+| ripgrep | Celesto · 2 vCPU | Cold | [119s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914693) | 119s | $0.000992 | 1/1 |
+| ripgrep | Celesto · 2 vCPU | Cold | [110s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924916202) | 110s | $0.001222 | 1/1 |
+| ripgrep | Groundbox · 2 vCPU | Cold | [88s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914764) | 88s | $0.005133 | 1/1 |
+| ripgrep | Avrea · 4 vCPU | Warm | [31s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539524) | 31s | $0.004133 | 1/1 |
+| ripgrep | Blacksmith · 4 vCPU | Warm | [35s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539635) | 35s | $0.008 | 1/1 |
+| ripgrep | GitHub · 4 vCPU | Warm | [43s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539569) | 43s | $0 | 1/1 |
+| ripgrep | Groundbox · 4 vCPU | Warm | [47s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539584) | 47s | $0.005483 | 1/1 |
+| ripgrep | Blacksmith · 2 vCPU | Warm | [40s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539903) | 40s | $0.004 | 1/1 |
+| ripgrep | Celesto · 2 vCPU | Warm | [62s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539796) | 62s | $0.000517 | 1/1 |
+| ripgrep | Celesto · 2 vCPU | Warm | [55s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540392) | 55s | $0.000611 | 1/1 |
+| ripgrep | Groundbox · 2 vCPU | Warm | [53s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540352) | 53s | $0.003092 | 1/1 |
+| Vue | Avrea · 4 vCPU | Cold | [49s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924915355) | 49s | $0.006533 | 1/1 |
+| Vue | Blacksmith · 4 vCPU | Cold | [57s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914646) | 57s | $0.008 | 1/1 |
+| Vue | GitHub · 4 vCPU | Cold | [77s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924915057) | 77s | $0 | 1/1 |
+| Vue | Groundbox · 4 vCPU | Cold | [72s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914830) | 72s | $0.0084 | 1/1 |
+| Vue | Blacksmith · 2 vCPU | Cold | [103s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924915109) | 103s | $0.008 | 1/1 |
+| Vue | Celesto · 2 vCPU | Cold | [216s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924914895) | 216s | $0.0018 | 1/1 |
+| Vue | Celesto · 2 vCPU | Cold | [191s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924916109) | 191s | $0.002122 | 1/1 |
+| Vue | Groundbox · 2 vCPU | Cold | [119s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152924916012) | 119s | $0.006942 | 1/1 |
+| Vue | Avrea · 4 vCPU | Warm | [49s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540474) | 49s | $0.006533 | 1/1 |
+| Vue | Blacksmith · 4 vCPU | Warm | [81s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539756) | 81s | $0.016 | 1/1 |
+| Vue | GitHub · 4 vCPU | Warm | [85s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539932) | 85s | $0 | 1/1 |
+| Vue | Groundbox · 4 vCPU | Warm | [82s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540259) | 82s | $0.009567 | 1/1 |
+| Vue | Blacksmith · 2 vCPU | Warm | [127s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540212) | 127s | $0.012 | 1/1 |
+| Vue | Celesto · 2 vCPU | Warm | [160s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539766) | 160s | $0.001333 | 1/1 |
+| Vue | Celesto · 2 vCPU | Warm | [155s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927539611) | 155s | $0.001722 | 1/1 |
+| Vue | Groundbox · 2 vCPU | Warm | [150s](https://github.com/superci-benchmarks/providers/actions/runs/49651215004/job/152927540154) | 150s | $0.00875 | 1/1 |
 <!-- results:end -->
 
 Job time includes checkout, setup, cache transfers, installation, build, tests
