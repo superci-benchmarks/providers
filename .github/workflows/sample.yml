@@ -2,6 +2,9 @@ name: Measure
 on:
   workflow_call:
     inputs:
+      sha256:
+        type: string
+        required: true
       pair:
         type: string
         required: true
@@ -21,10 +24,13 @@ jobs:
       CACHE_ID: sci-${{ github.run_id }}-${{ github.run_attempt }}-${{ fromJSON(inputs.pair).source || fromJSON(inputs.pair).provider }}-${{ fromJSON(inputs.pair).project }}
       STATE: ${{ inputs.state }}
     steps:
-      - name: Harness
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Harness
+        uses: ./.github/actions/install
+        with:
+          sha256: ${{ inputs.sha256 }}
       - name: Source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -79,7 +85,7 @@ jobs:
       - name: Workload
         env:
           CACHE_HIT: ${{ env.STATE == 'shared' || (env.STATE == 'prefix' && steps.restore.outputs.cache-matched-key == env.CACHE_ID) || steps.restore.outputs.cache-hit == 'true' }}
-        run: python3 tools/measure.py "$PROJECT" "$STATE" "$CACHE_ID"
+        run: superci-benchmarks measure "$PROJECT" "$STATE" "$CACHE_ID"
       - name: Save
         if: env.STATE == 'cold' || env.STATE == 'seed'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

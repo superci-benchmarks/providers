@@ -1,0 +1,22 @@
+name: Install the benchmark CLI
+description: Verify the binary against the trusted planning job's digest before execution.
+inputs:
+  sha256:
+    description: Digest from the planning job
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: cli-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/bench-cli
+    - shell: bash
+      env:
+        EXPECTED: ${{ inputs.sha256 }}
+      run: |
+        cd "$RUNNER_TEMP/bench-cli"
+        [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+        printf '%s  superci-benchmarks\n' "$EXPECTED" | sha256sum --check
+        chmod 755 superci-benchmarks
+        echo "$PWD" >> "$GITHUB_PATH"

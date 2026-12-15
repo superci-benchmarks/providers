@@ -70,21 +70,37 @@ resources and billing from a standard private job.
 
 ## Reproduce a workload
 
-Use Python 3.10+, Git and the exact tool versions in the linked workload.
-Run in a disposable environment. These commands build third-party code.
+Install the Rust CLI from this checkout on macOS or Linux.
+
+```sh
+cargo install --locked --path .
+```
+
+The CLI includes the pinned workload definitions. Use Git and the exact tool
+versions below. Run in a disposable environment since these commands build
+third-party code.
 
 ```sh
 # Node 24.21.0 and pnpm 12.16.1
-python3 tools/local.py vue
+superci-benchmarks run vue
 
 # Rust 1.98.0
-python3 tools/local.py ripgrep
+superci-benchmarks run ripgrep
 ```
 
 Local checks run natively on macOS or Linux with a fresh checkout for each job.
 They copy the cache locally and write results under `.local/`. Nothing gets
 submitted. This is a useful check of the workload and machine, without hosted
 queue or network cache timings.
+
+For a closer look at caching, run the seed, disabled, warm and edited cases.
+Vue also tests a lockfile change. Hardware diagnostics run separately and use
+curl for four small HTTPS downloads.
+
+```sh
+superci-benchmarks cache vue
+superci-benchmarks hardware --output hardware.json
+```
 
 ## Work with the data
 
@@ -94,8 +110,9 @@ The workload revision, environment, pricing assumption and Actions job travel
 with the measurement. Read [how we compare them](methodology/README.md).
 
 ```sh
-python3 -m unittest discover -s tests -v
-python3 tools/archive.py
+superci-benchmarks compare          # Print the results from this checkout
+superci-benchmarks archive          # Regenerate the README and data summaries
+cargo test --locked
 ```
 
 To propose a provider, include its public pricing page, Linux label, CPU count,

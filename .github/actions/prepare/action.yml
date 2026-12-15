@@ -1,0 +1,25 @@
+name: Prepare the benchmark CLI
+description: Test the reviewed checkout and compile once outside measured jobs.
+outputs:
+  sha256:
+    description: SHA-256 of the static Linux binary
+    value: ${{ steps.build.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      id: build
+      run: |
+        rustup toolchain install 1.98.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+        cargo +1.98.0 test --locked
+        cargo +1.98.0 build --release --locked --target x86_64-unknown-linux-musl
+        bin="$PWD/target/x86_64-unknown-linux-musl/release"
+        "$bin/superci-benchmarks" check-catalog providers/catalog/2026-12-15.json
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "sha256=$(sha256sum "$bin/superci-benchmarks" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: cli-${{ github.run_attempt }}
+        path: target/x86_64-unknown-linux-musl/release/superci-benchmarks
+        if-no-files-found: error
+        retention-days: 2

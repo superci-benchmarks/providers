@@ -7,7 +7,7 @@
   timestamp when comparing partial rounds.
 - Per-profile files under `history/` begin with the first published sample.
   The source of truth is the raw ledger. Regenerate summaries with
-  `python3 tools/archive.py`.
+  `superci-benchmarks archive`.
 
 To the extent possible under law, the contributors waive copyright and related
 rights in the measurements they publish here under

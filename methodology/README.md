@@ -17,6 +17,18 @@ Vue reuses the package store. Rust reuses Cargo downloads and compiler output
 when Cargo considers them valid. Source timestamps in a fresh checkout can
 cause recompilation. A restored directory never guarantees a faster build.
 
+## The benchmark CLI
+
+The planning job builds one static Linux x86-64 binary from the same commit
+as the workload definitions. It checks the provider catalog and passes the
+binary’s SHA-256 digest directly to the measured jobs and the report job.
+Each job checks that digest before running the downloaded CLI. Compilation
+is outside the measured job. Checkout and CLI download count toward total
+job time. The Harness step records download and verification time separately.
+
+For new rounds, suite version 2 separates these setup costs from version 1.
+The pinned workload commands and timing boundaries are unchanged.
+
 ## Timing and reliability
 
 - Job time comes from the Actions API, from job start through completion.
@@ -83,7 +95,7 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
    access and no publishing secrets. The collector accepts a fixed set of fields
    and never runs files from the benchmark artifacts. Publication uses a normal
    fast-forward push. If main advanced, the report artifact can be replayed
-   after review with `python3 tools/archive.py --append round.jsonl`.
+   after review with `superci-benchmarks archive --append round.jsonl`.
 5. Do not publish a winner based on one pair. Reproduce anomalies in separate
    rounds, report failures and note any differences in resources and pricing.
 
@@ -95,7 +107,7 @@ of the reviewed SuperCI catalog alongside its own pricing assumptions. To
 compare the current profiles with a dated SuperCI export, run
 
 ```sh
-python3 tools/check_catalog.py providers/catalog/2026-12-15.json
+superci-benchmarks check-catalog providers/catalog/2026-12-15.json
 ```
 
 The check uses the public variant of GitHub's Ubuntu label. It reports changes
@@ -105,12 +117,18 @@ Review changes before updating the profile history and the digest in
 
 ## Hardware diagnostics v1
 
+The hardware record format stays at version 1. Rust records carry
+`probe_revision: 2`. Earlier records without that field use revision 1.
+Revision 2 uses RustCrypto SHA-256, flate2 with its Rust backend and a
+deterministic xorshift corpus. Compare only readings from the same probe
+revision, since the libraries, input bytes and I/O loop affect throughput.
+
 The manual [diagnostics workflow](../.github/workflows/hardware.yml) uses a separate fresh job per profile. Its results go to `data/experiments/` and count against the same free allowance as builds. No probes run in a build job.
 
 * SHA-256 on a fixed 4 MiB buffer in one and then all CPU threads measures hashing throughput, which depends on instruction support. Memory copy uses two 128 MiB buffers. DEFLATE level 3 and inflate use the same seeded 16 MiB corpus.
 * The workspace test times small file creation, stat and deletion, 64 synchronous 4 KiB writes, then queue-depth-one direct reads and writes in a private temporary 64 MiB file. Sequential blocks are 1 MiB, random blocks 4 KiB. Direct operations bypass the guest page cache. Host caches can still matter. Unsupported operations are omitted.
 * One HTTPS GET per destination measures cumulative curl timings in microseconds from request start, including redirects. Responses must match HTTP 200 and expected length. These are small real downloads, sensitive to setup latency, CDN locality and redirects. A missing metric means unavailable. Each endpoint has a ten-second timeout. No downloads are executed.
-* The [probe](../tools/hardware.py) is a short diagnostic, not a sustained throughput or reliability test. Compare the same metric and version on matched profiles. Never add unlike units into a composite score.
+* The [probe](../src/hardware.rs) is a short diagnostic, not a sustained throughput or reliability test. Compare the same metric and version on matched profiles. Never add unlike units into a composite score.
 
 Build phases optionally include `resources` counters. Boundary reads track cgroup v2 CPU usage, throttling, I/O, OOM kills and pressure stall time. At each boundary and every 500 ms between them we sample cgroup current, anonymous and swap memory, free workspace capacity and VM available memory. Peaks are sampled lower bounds and can include other processes and file cache. The periodic sampler reports its own thread CPU microseconds. Missing counters are unavailable. Original wait4 counters and timing boundaries are retained.
 
