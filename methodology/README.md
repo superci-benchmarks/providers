@@ -74,3 +74,19 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
    after review with `python3 tools/archive.py --append round.jsonl`.
 5. Do not publish a winner based on one pair. Reproduce anomalies in separate
    rounds, report failures and note any differences in resources and pricing.
+
+## Reviewing a catalog update
+
+The pilot uses standalone provider profiles so each checkout can reproduce a
+round offline from its own configuration. Each observation records the SHA-256
+of the reviewed SuperCI catalog alongside its own pricing assumptions. To
+compare the current profiles with a dated SuperCI export, run
+
+```sh
+python3 tools/check_catalog.py providers/catalog/2026-12-15.json
+```
+
+The check uses the public variant of GitHub's Ubuntu label. It reports changes
+in cores, architecture, memory, prices and Blacksmith's shared allowance.
+Review changes before updating the profile history and the digest in
+`suite.json`. This check never enables a new provider.

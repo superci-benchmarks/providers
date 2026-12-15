@@ -93,7 +93,8 @@
     "rate",
     "estimated_list_usd",
     "reserved_units",
-    "sample"
+    "sample",
+    "catalog_sha256"
   ],
   "properties": {
     "schema": {
@@ -370,6 +371,10 @@
           "additionalProperties": false
         }
       ]
+    },
+    "catalog_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "additionalProperties": false

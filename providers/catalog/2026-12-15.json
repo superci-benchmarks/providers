@@ -1,0 +1,400 @@
+{
+  "providers": {
+    "avrea": {
+      "allowance": {
+        "credit_usd": 12,
+        "monthly": true
+      },
+      "name": "Avrea",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "avrea-ubuntu-24.04-2-vcpu",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.004"
+        },
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "avrea-ubuntu-24.04-4-vcpu",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "any",
+          "units_per_minute": 2.0,
+          "usd_per_minute": "0.008"
+        },
+        {
+          "arch": "x64",
+          "cores": 8,
+          "label": "avrea-ubuntu-24.04-8-vcpu",
+          "os": "linux",
+          "ram_gib": 32,
+          "scope": "any",
+          "units_per_minute": 4.0,
+          "usd_per_minute": "0.016"
+        }
+      ]
+    },
+    "blacksmith": {
+      "allowance": {
+        "monthly_minutes": 3000
+      },
+      "name": "Blacksmith",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "blacksmith-2vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.004"
+        },
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "blacksmith-4vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "any",
+          "units_per_minute": 2.0,
+          "usd_per_minute": "0.008"
+        },
+        {
+          "arch": "x64",
+          "cores": 8,
+          "label": "blacksmith-8vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 32,
+          "scope": "any",
+          "units_per_minute": 4.0,
+          "usd_per_minute": "0.016"
+        },
+        {
+          "arch": "x64",
+          "cores": 16,
+          "label": "blacksmith-16vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 64,
+          "scope": "any",
+          "units_per_minute": 8.0,
+          "usd_per_minute": "0.032"
+        },
+        {
+          "arch": "x64",
+          "cores": 32,
+          "label": "blacksmith-32vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 128,
+          "scope": "any",
+          "units_per_minute": 16.0,
+          "usd_per_minute": "0.064"
+        },
+        {
+          "arch": "arm64",
+          "cores": 2,
+          "label": "blacksmith-2vcpu-ubuntu-2404-arm",
+          "os": "linux",
+          "ram_gib": 6,
+          "scope": "any",
+          "units_per_minute": 0.625,
+          "usd_per_minute": "0.0025"
+        },
+        {
+          "arch": "arm64",
+          "cores": 4,
+          "label": "blacksmith-4vcpu-ubuntu-2404-arm",
+          "os": "linux",
+          "ram_gib": 12,
+          "scope": "any",
+          "units_per_minute": 1.25,
+          "usd_per_minute": "0.005"
+        },
+        {
+          "arch": "arm64",
+          "cores": 8,
+          "label": "blacksmith-8vcpu-ubuntu-2404-arm",
+          "os": "linux",
+          "ram_gib": 24,
+          "scope": "any",
+          "units_per_minute": 2.5,
+          "usd_per_minute": "0.01"
+        },
+        {
+          "arch": "arm64",
+          "cores": 16,
+          "label": "blacksmith-16vcpu-ubuntu-2404-arm",
+          "os": "linux",
+          "ram_gib": 48,
+          "scope": "any",
+          "units_per_minute": 5.0,
+          "usd_per_minute": "0.02"
+        }
+      ]
+    },
+    "celesto": {
+      "allowance": {
+        "credit_usd": 5,
+        "monthly": false
+      },
+      "name": "Celesto",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 1,
+          "label": "celesto-micro",
+          "os": "linux",
+          "ram_gib": 2,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.00025"
+        },
+        {
+          "arch": "x64",
+          "cores": 1,
+          "label": "celesto-small",
+          "os": "linux",
+          "ram_gib": 4,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.000333"
+        },
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "celesto-standard",
+          "os": "linux",
+          "ram_gib": 4,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.0005"
+        }
+      ]
+    },
+    "github": {
+      "allowance": {
+        "monthly_minutes_by_plan": {
+          "enterprise": 50000,
+          "free": 2000,
+          "pro": 3000,
+          "team": 3000
+        }
+      },
+      "name": "GitHub",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "ubuntu-26.04",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "private",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.006"
+        },
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "ubuntu-26.04",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "public",
+          "units_per_minute": 0,
+          "usd_per_minute": "0"
+        },
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "ubuntu-24.04",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "private",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.006"
+        },
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "ubuntu-24.04",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "public",
+          "units_per_minute": 0,
+          "usd_per_minute": "0"
+        },
+        {
+          "arch": "arm64",
+          "cores": 2,
+          "label": "ubuntu-24.04-arm",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "private",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.005"
+        },
+        {
+          "arch": "arm64",
+          "cores": 4,
+          "label": "ubuntu-24.04-arm",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "public",
+          "units_per_minute": 0,
+          "usd_per_minute": "0"
+        },
+        {
+          "arch": "arm64",
+          "cores": 2,
+          "label": "ubuntu-26.04-arm",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "private",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.005"
+        },
+        {
+          "arch": "arm64",
+          "cores": 4,
+          "label": "ubuntu-26.04-arm",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "public",
+          "units_per_minute": 0,
+          "usd_per_minute": "0"
+        },
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "windows-2025",
+          "os": "windows",
+          "ram_gib": 7,
+          "scope": "private",
+          "units_per_minute": 2.0,
+          "usd_per_minute": "0.01"
+        },
+        {
+          "arch": "arm64",
+          "cores": 3,
+          "label": "macos-15",
+          "os": "macos",
+          "ram_gib": 7,
+          "scope": "private",
+          "units_per_minute": 10.0,
+          "usd_per_minute": "0.062"
+        }
+      ]
+    },
+    "groundbox": {
+      "allowance": {
+        "monthly_minutes": 3000
+      },
+      "name": "Groundbox",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "groundbox-2vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 8,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.0035"
+        },
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "groundbox-4vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "any",
+          "units_per_minute": 2.0,
+          "usd_per_minute": "0.007"
+        },
+        {
+          "arch": "x64",
+          "cores": 8,
+          "label": "groundbox-8vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 32,
+          "scope": "any",
+          "units_per_minute": 4.0,
+          "usd_per_minute": "0.013"
+        },
+        {
+          "arch": "x64",
+          "cores": 16,
+          "label": "groundbox-16vcpu-ubuntu-2404",
+          "os": "linux",
+          "ram_gib": 64,
+          "scope": "any",
+          "units_per_minute": 8.0,
+          "usd_per_minute": "0.0245"
+        }
+      ]
+    },
+    "monkci": {
+      "allowance": {
+        "minutes": 5000,
+        "trial_days": 14
+      },
+      "name": "Monk CI",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 2,
+          "label": "monkci-ubuntu-24.04-2",
+          "os": "linux",
+          "ram_gib": 7,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.004"
+        },
+        {
+          "arch": "x64",
+          "cores": 8,
+          "label": "monkci-ubuntu-24.04-8",
+          "os": "linux",
+          "ram_gib": 32,
+          "scope": "any",
+          "units_per_minute": 4.0,
+          "usd_per_minute": "0.016"
+        }
+      ]
+    },
+    "namespace": {
+      "allowance": {
+        "minutes": 0,
+        "trial_days": 30
+      },
+      "name": "Namespace",
+      "profiles": [
+        {
+          "arch": "x64",
+          "cores": 4,
+          "label": "namespace-profile-default",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.004"
+        },
+        {
+          "arch": "arm64",
+          "cores": 4,
+          "label": "namespace-profile-default-arm64",
+          "os": "linux",
+          "ram_gib": 16,
+          "scope": "any",
+          "units_per_minute": 1.0,
+          "usd_per_minute": "0.004"
+        }
+      ]
+    }
+  },
+  "schema": 1
+}

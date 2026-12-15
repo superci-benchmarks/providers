@@ -126,7 +126,7 @@ def collect(pairs, jobs, run, folder):
                      and s.get("conclusion") != "skipped"}
             rate = rate_at(spec, (started or run["at"])[:10])
             rows.append(dict(
-                **run, schema=1, methodology=SUITE["version"], provider=spec["provider"],
+                **run, schema=1, catalog_sha256=SUITE["catalog_sha256"], methodology=SUITE["version"], provider=spec["provider"],
                 profile=key, label=spec["label"], cores=spec["cores"], ram_gib=spec["ram_gib"],
                 project=project, revision=work["sha"], workload_version=work["version"],
                 state=state, cache_action="actions/cache", status=status,
