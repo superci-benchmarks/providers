@@ -35,7 +35,7 @@ def reservation(profile, minutes):
 
 def prior_units(month, root=ROOT):
     used = Counter()
-    for path in (root / "data/runs").glob("*.jsonl"):
+    for path in [*(root/"data/runs").glob("*.jsonl"), *(root/"data/experiments").glob("*.jsonl")]:
         for line in path.read_text().splitlines():
             row = json.loads(line)
             allowance = PROFILES.get(row["profile"], {}).get("allowance", {})
@@ -44,7 +44,7 @@ def prior_units(month, root=ROOT):
     return used
 
 
-def plan(providers, projects, free_only=(), spent=None):
+def plan(providers, projects, free_only=(), spent=None, *, copies=None, timeout=TIMEOUT):
     profiles = select(providers, PROFILES)
     workloads = select(projects, WORKLOADS)
     # Reserve both jobs at the full timeout plus a minute per job for cleanup.
@@ -60,11 +60,11 @@ def plan(providers, projects, free_only=(), spent=None):
             raise ValueError(f"{vendor} requires a verified free-only installation")
         limit = (allowance["credit_usd"] * 1_000_000 if "credit_usd" in allowance
                  else allowance["monthly_minutes"])
-        reserved[vendor] += (reservation(spec, TIMEOUT + 1)
-                             * len(SUITE["cache_states"]) * len(workloads))
+        reserved[vendor] += (reservation(spec, timeout + 1)
+                             * (copies[key] if copies else len(SUITE["cache_states"])) * len(workloads))
         if (spent or {}).get(vendor, 0) + reserved[vendor] > limit:
             raise ValueError(f"Insufficient remaining allowance for {vendor}")
-    return [dict(provider=p, label=PROFILES[p]["label"], project=w, timeout=TIMEOUT,
+    return [dict(provider=p, label=PROFILES[p]["label"], project=w, timeout=timeout,
                  **{k: v for k, v in WORKLOADS[w].items()
                     if k in ("repository", "sha", "node", "pnpm", "rust")})
             for p in profiles for w in workloads]

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from plan import PROFILES, SUITE, WORKLOADS, reservation
 from measure import PHASES
+from telemetry import COUNTERS
 
 NUMBERS = {"user_s", "sys_s", "rss_kib", "blocks_in", "blocks_out", "major_faults",
            "minor_faults", "ms", "rx_bytes", "tx_bytes", "exit"}
@@ -17,7 +18,7 @@ def number(n):
     return type(n) in (float, int) and 0 <= n < 2**53
 
 
-def receipt(path):
+def receipt(path, hardware_only=False):
     if not path.exists():
         return None
     if path.is_symlink() or path.stat().st_size > 16384:
@@ -30,6 +31,8 @@ def receipt(path):
     hardware.update({k: m[k] for k in ("ram_mib", "free_mib", "cores")})
     if not all(number(hardware[k]) for k in ("ram_mib", "free_mib", "cores")):
         raise ValueError("Invalid machine counters")
+    if hardware_only:
+        return hardware
     if any(type(raw[k]) is not int or not number(raw[k]) for k in ("tests", "cache_kib")):
         raise ValueError("Invalid counters")
     if type(raw["restored"]) is not bool:
@@ -38,9 +41,15 @@ def receipt(path):
     for key in PHASES:
         if key in raw["phases"]:
             p = raw["phases"][key]
+            counters = p.pop("resources", {})
+            if not isinstance(counters, dict) or set(counters) - COUNTERS or not all(
+                    type(v) is int and number(v) for v in counters.values()):
+                raise ValueError("Invalid resource counters")
             if set(p) != NUMBERS or not all(number(v) or (k == "exit" and type(v) is int)
                                             for k, v in p.items()):
                 raise ValueError("Invalid phase counters")
+            if counters:
+                p["resources"] = counters
             phases[key] = p
     if raw.get("lock") is not None and raw["lock"] not in [w["lock_sha256"] for w in WORKLOADS.values()]:
         raise ValueError("Unrecognized lockfile")

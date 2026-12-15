@@ -102,3 +102,14 @@ The check uses the public variant of GitHub's Ubuntu label. It reports changes
 in cores, architecture, memory, prices and Blacksmith's shared allowance.
 Review changes before updating the profile history and the digest in
 `suite.json`. This check never enables a new provider.
+
+## Hardware diagnostics v1
+
+The manual [diagnostics workflow](../.github/workflows/hardware.yml) uses a separate fresh job per profile. Its results go to `data/experiments/` and count against the same free allowance as builds. No probes run in a build job.
+
+* SHA-256 on a fixed 4 MiB buffer in one and then all CPU threads measures hashing throughput, which depends on instruction support. Memory copy uses two 128 MiB buffers. DEFLATE level 3 and inflate use the same seeded 16 MiB corpus.
+* The workspace test times small file creation, stat and deletion, 64 synchronous 4 KiB writes, then queue-depth-one direct reads and writes in a private temporary 64 MiB file. Sequential blocks are 1 MiB, random blocks 4 KiB. Direct operations bypass the guest page cache. Host caches can still matter. Unsupported operations are omitted.
+* One HTTPS GET per destination measures cumulative curl timings in microseconds from request start, including redirects. Responses must match HTTP 200 and expected length. These are small real downloads, sensitive to setup latency, CDN locality and redirects. A missing metric means unavailable. Each endpoint has a ten-second timeout. No downloads are executed.
+* The [probe](../tools/hardware.py) is a short diagnostic, not a sustained throughput or reliability test. Compare the same metric and version on matched profiles. Never add unlike units into a composite score.
+
+Build phases optionally include `resources` counters. Boundary reads track cgroup v2 CPU usage, throttling, I/O, OOM kills and pressure stall time. At each boundary and every 500 ms between them we sample cgroup current, anonymous and swap memory, free workspace capacity and VM available memory. Peaks are sampled lower bounds and can include other processes and file cache. The periodic sampler reports its own thread CPU microseconds. Missing counters are unavailable. Original wait4 counters and timing boundaries are retained.

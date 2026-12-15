@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 
+from telemetry import Monitor, group
+
 ROOT = Path(__file__).resolve().parents[1]
 PHASES = ("install", "build", "test")
 
@@ -33,11 +35,11 @@ def machine():
     cpu = re.search(r"^model name\s+:\s*(.+)", read("/proc/cpuinfo"), re.M)
     info = dict(line.split("=", 1) for line in read("/etc/os-release").splitlines() if "=" in line)
     cores = len(os.sched_getaffinity(0))
-    quota = read("/sys/fs/cgroup/cpu.max").split()
+    quota = read(group() / "cpu.max").split()
     if quota and quota[0] != "max":
         cores = min(cores, int(quota[0]) / int(quota[1]))
     memory = int(re.search(r"MemTotal:\s+(\d+)", read("/proc/meminfo"))[1]) // 1024
-    limit = read("/sys/fs/cgroup/memory.max")
+    limit = read(group() / "memory.max")
     if limit.isdigit():
         memory = min(memory, int(limit) // 2**20)
     return dict(data, cpu=cpu[1].strip()[:100] if cpu else "unknown", cores=cores,
@@ -55,16 +57,20 @@ def traffic():
 
 def phase(cmd):
     with tempfile.TemporaryFile() as log:
+        monitor = Monitor()
         before = traffic()
         start = time.monotonic()
-        with sp.Popen(cmd, cwd="source", stdout=log, stderr=sp.STDOUT) as proc:
-            _, status, usage = os.wait4(proc.pid, 0)
-            proc.returncode = os.waitstatus_to_exitcode(status)
-        elapsed = round((time.monotonic() - start) * 1000)
-        after = traffic()
+        try:
+            with sp.Popen(cmd, cwd="source", stdout=log, stderr=sp.STDOUT) as proc:
+                _, status, usage = os.wait4(proc.pid, 0)
+                proc.returncode = os.waitstatus_to_exitcode(status)
+            elapsed = round((time.monotonic() - start) * 1000)
+            after = traffic()
+        finally:
+            counters = monitor.finish()
         rx, tx = [max(0, a-b) for a, b in zip(after, before)] if before and after else (None, None)
         rss = usage.ru_maxrss // 1024 if sys.platform == "darwin" else usage.ru_maxrss
-        result = dict(user_s=round(usage.ru_utime, 3), sys_s=round(usage.ru_stime, 3),
+        result = dict(resources=counters, user_s=round(usage.ru_utime, 3), sys_s=round(usage.ru_stime, 3),
                       rss_kib=rss, blocks_in=usage.ru_inblock, blocks_out=usage.ru_oublock,
                       major_faults=usage.ru_majflt, minor_faults=usage.ru_minflt,
                       ms=elapsed, rx_bytes=rx, tx_bytes=tx, exit=proc.returncode)

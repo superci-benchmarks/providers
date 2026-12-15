@@ -1,0 +1,108 @@
+name: Hardware diagnostics
+on:
+  workflow_dispatch:
+    inputs:
+      profiles:
+        description: Profiles (github,blacksmith,groundbox,avrea,celesto,blacksmith-2,groundbox-2,celesto-memory)
+        type: string
+        default: github
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-archive
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'superci-benchmarks/providers' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      pairs: ${{ steps.matrix.outputs.pairs }}
+      at: ${{ steps.matrix.outputs.at }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tools/check_catalog.py providers/catalog/2026-12-15.json
+      - id: matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROFILES: ${{ inputs.profiles }}
+          MODE: hardware
+          FREE_ONLY_PROVIDERS: ${{ vars.FREE_ONLY_PROVIDERS }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = public
+          date -u '+at=%Y-%m-%dT%H:%M:%SZ' >> "$GITHUB_OUTPUT"
+          python3 tools/experiment.py >> "$GITHUB_OUTPUT"
+
+  hardware:
+    name: hardware-${{ matrix.provider }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.pairs) }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 tools/hardware.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sample-${{ github.run_attempt }}-${{ matrix.provider }}-hardware
+          path: sample.json
+          retention-days: 2
+  report:
+    needs: [plan, hardware]
+    if: "!cancelled() && needs.plan.result == 'success'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: sample-${{ github.run_attempt }}-*
+          path: receipts
+      - name: Record all jobs including failures
+        env:
+          PAIRS: ${{ needs.plan.outputs.pairs }}
+          ROUND_AT: ${{ needs.plan.outputs.at }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > jobs.json
+          python3 tools/experiment.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: round-${{ github.run_attempt }}
+          path: round.jsonl
+          retention-days: 7
+      - name: Publish one commit to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- README.md data
+          if ! git diff --cached --quiet; then
+            git commit -m "Record $(wc -l < round.jsonl) observations in round $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+          fi
+      - name: Flag incomplete rounds
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          sys.exit(any(json.loads(line)['status'] != 'success' for line in open('round.jsonl')))
+          PY

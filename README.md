@@ -107,3 +107,7 @@ SuperCI benefits from this research. The workflow, samples and aggregation are
 public so you can check our findings and report discrepancies in an issue.
 
 [MIT](LICENSE) for code · [CC0](data/README.md) for measurements
+
+### Hardware diagnostics
+
+[Run a hardware profile](https://github.com/superci-benchmarks/providers/actions/workflows/hardware.yml) independently of the builds. The [methodology](methodology/README.md#hardware-diagnostics-v1) describes the CPU, memory, compression, storage and download measurements.

@@ -60,6 +60,37 @@
         },
         "exit": {
           "type": "integer"
+        },
+        "resources": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "anon_peak_kib",
+              "cpu_stall_us",
+              "cpu_usage_us",
+              "disk_free_min_kib",
+              "disk_growth_kib",
+              "io_stall_us",
+              "memory_peak_kib",
+              "memory_stall_us",
+              "memory_start_kib",
+              "observer_cpu_us",
+              "oom_kills",
+              "read_bytes",
+              "read_ops",
+              "samples",
+              "swap_peak_kib",
+              "throttled_periods",
+              "throttled_us",
+              "vm_available_min_kib",
+              "write_bytes",
+              "write_ops"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       },
       "additionalProperties": false
