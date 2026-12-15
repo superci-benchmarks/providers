@@ -11,14 +11,22 @@ cache hit. Click a time in the latest job column to inspect the run.
 ## Results
 
 <!-- results:start -->
-[Latest round · 2026-12-15 17:32 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/attempts/1) · 1 round · 4 observations
+[Latest round · 2026-12-15 19:15 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/attempts/1) · 2 rounds · 16 observations
 
 | Project | Provider | Cache | Latest job | Median | Est. cost | Passed |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| ripgrep | GitHub · 4 vCPU | Cold | [67s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234380) | 67s | $0 | 1/1 |
-| ripgrep | GitHub · 4 vCPU | Warm | [50s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317096) | 50s | $0 | 1/1 |
-| Vue | GitHub · 4 vCPU | Cold | [80s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234345) | 80s | $0 | 1/1 |
-| Vue | GitHub · 4 vCPU | Warm | [74s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317184) | 74s | $0 | 1/1 |
+| ripgrep | Blacksmith · 4 vCPU | Cold | [58s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124340) | 58s | $0.008 | 1/1 |
+| ripgrep | GitHub · 4 vCPU | Cold | [70s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124306) | 68.5s | $0 | 2/2 |
+| ripgrep | Groundbox · 4 vCPU | Cold | [58s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124545) | 58s | $0.006767 | 1/1 |
+| ripgrep | Blacksmith · 4 vCPU | Warm | [32s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487933) | 32s | $0.008 | 1/1 |
+| ripgrep | GitHub · 4 vCPU | Warm | [43s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487682) | 46.5s | $0 | 2/2 |
+| ripgrep | Groundbox · 4 vCPU | Warm | [29s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487605) | 29s | $0.003383 | 1/1 |
+| Vue | Blacksmith · 4 vCPU | Cold | [77s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124283) | 77s | $0.016 | 1/1 |
+| Vue | GitHub · 4 vCPU | Cold | [70s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124239) | 75s | $0 | 2/2 |
+| Vue | Groundbox · 4 vCPU | Cold | [71s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152830124189) | 71s | $0.008283 | 1/1 |
+| Vue | Blacksmith · 4 vCPU | Warm | [47s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487785) | 47s | $0.008 | 1/1 |
+| Vue | GitHub · 4 vCPU | Warm | [84s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487685) | 79s | $0 | 2/2 |
+| Vue | Groundbox · 4 vCPU | Warm | [53s](https://github.com/superci-benchmarks/providers/actions/runs/49624935873/job/152833487420) | 53s | $0.006183 | 1/1 |
 <!-- results:end -->
 
 Job time includes checkout, setup, cache transfers, installation, build, tests
