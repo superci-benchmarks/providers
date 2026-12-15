@@ -27,3 +27,14 @@ Third-party projects, trademarks and source material retain their own licenses.
   could not find the same key. The harness stopped before running the build.
   The ledger retains the failed attempt. Its 13 seconds do not count as a
   warm timing. The logs do not establish why the key was unavailable.
+- [December 15, 2026 at 20:20 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49638139671).
+  The first five short [hardware probes](experiments/2026-12-15T20-20-04Z-49638139671-1.jsonl)
+  used four 4 vCPU profiles and one 2 vCPU profile (Celesto). Compare within
+  a size only. Each metric comes from one VM.
+- [December 15, 2026 at 20:22 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49638708780).
+  The [Vue cache experiment](experiments/2026-12-15T20-22-49Z-49638708780-1.jsonl)
+  is intentionally marked incomplete. The [Avrea restore](https://github.com/superci-benchmarks/providers/actions/runs/49638708780/job/152885142282)
+  could not find the GitHub seed key through actions/cache. The harness
+  stopped before the build. Its 15 seconds do not count as a job timing.
+  A separate GitHub artifact transfer passed the marker check and all 4,146
+  tests. This single miss does not establish a general compatibility rule.
