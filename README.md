@@ -2,29 +2,31 @@
 
 # CI Provider Benchmarks
 
-We time real builds and tests on different CI providers. Each project runs
-twice at the same commit, first with an empty cache and then on a fresh
-machine with the cache restored. Every result links to the job that produced it.
+How long does a CI job take from start to finish? We build and test Vue and ripgrep
+on fresh machines, once with an empty project cache and once with a verified
+cache hit. Click a time in the latest job column to inspect the run.
 
 [Methodology](methodology/README.md) · [Raw observations](data/runs) · [Latest JSON](data/latest.json) · [Workflow runs](https://github.com/superci-benchmarks/providers/actions/workflows/round.yml)
 
 ## Results
 
 <!-- results:start -->
-Last round [**2026-12-15T17:32:11Z**](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/attempts/1) · 1 rounds · 4 observations
+[Latest round · 2026-12-15 17:32 UTC](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/attempts/1) · 1 round · 4 observations
 
-| Project | Provider | Cache | Latest job | Median | Passed |
-| --- | --- | --- | ---: | ---: | ---: |
-| ripgrep | github · 4 vCPU | cold | [67s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234380) | 67s | 1/1 |
-| ripgrep | github · 4 vCPU | warm | [50s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317096) | 50s | 1/1 |
-| vue | github · 4 vCPU | cold | [80s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234345) | 80s | 1/1 |
-| vue | github · 4 vCPU | warm | [74s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317184) | 74s | 1/1 |
+| Project | Provider | Cache | Latest job | Median | Est. cost | Passed |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| ripgrep | GitHub · 4 vCPU | Cold | [67s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234380) | 67s | $0 | 1/1 |
+| ripgrep | GitHub · 4 vCPU | Warm | [50s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317096) | 50s | $0 | 1/1 |
+| Vue | GitHub · 4 vCPU | Cold | [80s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234345) | 80s | $0 | 1/1 |
+| Vue | GitHub · 4 vCPU | Warm | [74s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317184) | 74s | $0 | 1/1 |
 <!-- results:end -->
 
-Job time includes checkout, tool setup, cache transfers, installation, build,
-tests and job cleanup. Queue time is separate. The median uses successful jobs
-among the last 20 comparable observations per configuration. Each link opens
-the underlying job. Small samples are preliminary.
+Job time includes checkout, setup, cache transfers, installation, build, tests
+and cleanup. Queue time is recorded separately. Estimated cost uses the latest
+job's list price before credits. GitHub's standard public Ubuntu jobs are free.
+
+The median uses successful jobs from the last 20 comparable attempts. CPU
+models can vary even at the same size. Treat a single pair as a baseline.
 
 ## What runs
 
@@ -33,7 +35,9 @@ the underlying job. Small samples are preliminary.
 | [Vue](workloads/vue/workload.json) | Build all packages and run the unit projects with Vitest | pnpm store |
 | [ripgrep](workloads/ripgrep/workload.json) | Build in release mode and run the Rust workspace tests | Cargo registry and target directory |
 
-The pilot starts with GitHub's standard public Ubuntu 24.04 environment.
+We schedule the GitHub baseline for Tuesdays at 06:17 UTC on public Ubuntu
+24.04 machines. Maintainers can also start additional rounds the same day.
+
 [Provider profiles](providers) also describe two optional Blacksmith sizes.
 Only configurations with actual observations appear above. Compare like sizes
 and cache states. A public GitHub job has different resources and billing from

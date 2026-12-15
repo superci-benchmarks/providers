@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import median
 
 from collect import timestamp
-from plan import ROOT
+from plan import PROFILES, ROOT
 
 BEGIN = "<!-- results:start -->"
 END = "<!-- results:end -->"
@@ -68,21 +68,33 @@ def grouped(rows):
                    latest_list_usd=r["estimated_list_usd"] if r["status"] == "success" else None)
 
 
+def seconds(value):
+    return "—" if value is None else f"{value / 1000:g}s"
+
+
 def table(summary):
     if not summary["series"]:
         return "**Awaiting the first public round.** Local checks are kept out of this table."
-    lines = [f"Last round [**{summary['at']}**]({summary['url']}) · "
-             f"{summary['rounds']} rounds · {summary['observations']} observations",
-             "", "| Project | Provider | Cache | Latest job | Median | Passed |",
-             "| --- | --- | --- | ---: | ---: | ---: |"]
-    for s in summary["series"]:
-        def seconds(value):
-            return "—" if value is None else f"{value / 1000:g}s"
+    date = timestamp(summary["at"]).strftime("%Y-%m-%d %H:%M UTC")
+    count = summary["rounds"]
+    rounds = "1 round" if count == 1 else f"{count:,} rounds"
+    lines = [f"[Latest round · {date}]({summary['url']}) · "
+             f"{rounds} · {summary['observations']:,} observations",
+             "", "| Project | Provider | Cache | Latest job | Median | Est. cost | Passed |",
+             "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    # Show matching cache states and machine sizes together as providers join.
+    order = lambda s: (s["project"], s["state"], -s["cores"], s["profile"])
+    for s in sorted(summary["series"], key=order):
+        project = "Vue" if s["project"] == "vue" else s["project"]
+        provider = PROFILES.get(s["profile"], {}).get("name", s["profile"])
         latest = seconds(s["latest_ms"]) if s["latest_ms"] is not None else s["status"]
         if s["url"]:
             latest = f"[{latest}]({s['url']})"
-        lines.append(f"| {s['project']} | {s['profile']} · {s['cores']} vCPU | {s['state']} | "
-                     f"{latest} | {seconds(s['median_ms'])} | {s['successful']}/{s['attempts']} |")
+        usd = s["latest_list_usd"]
+        cost = "—" if usd is None else f"${usd}"
+        lines.append(f"| {project} | {provider} · {s['cores']} vCPU | {s['state'].title()} | "
+                     f"{latest} | {seconds(s['median_ms'])} | {cost} | "
+                     f"{s['successful']}/{s['attempts']} |")
     return "\n".join(lines)
 
 

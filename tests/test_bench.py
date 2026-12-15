@@ -115,6 +115,16 @@ class Pilot(unittest.TestCase):
         self.adjust(machine=dict(raw["machine"], cores=2))
         self.assertEqual(self.rows()[1]["status"], "size-mismatch")
 
+    def test_readable_public_results(self):
+        rows = self.rows()
+        self.archive(rows)
+        rebuild(self.root)
+        markdown = (self.root / "README.md").read_text()
+        self.assertIn("· 1 round · 2 observations", markdown)
+        self.assertIn("| Vue | GitHub · 4 vCPU | Cold | [61s]", markdown)
+        self.assertIn("| 61s | $0 | 1/1 |", markdown)
+        self.assertIn(rows[1]["job_url"], markdown)
+
     def test_multiple_rounds_collision_and_replay(self):
         batch = self.rows()
         path = self.archive(batch)
