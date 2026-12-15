@@ -11,7 +11,14 @@ machine with the cache restored. Every result links to the job that produced it.
 ## Results
 
 <!-- results:start -->
-**Awaiting the first public round.** Local checks are kept out of this table.
+Last round [**2026-12-15T17:32:11Z**](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/attempts/1) · 1 rounds · 4 observations
+
+| Project | Provider | Cache | Latest job | Median | Passed |
+| --- | --- | --- | ---: | ---: | ---: |
+| ripgrep | github · 4 vCPU | cold | [67s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234380) | 67s | 1/1 |
+| ripgrep | github · 4 vCPU | warm | [50s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317096) | 50s | 1/1 |
+| vue | github · 4 vCPU | cold | [80s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152753234345) | 80s | 1/1 |
+| vue | github · 4 vCPU | warm | [74s](https://github.com/superci-benchmarks/providers/actions/runs/49603541394/job/152754317184) | 74s | 1/1 |
 <!-- results:end -->
 
 Job time includes checkout, tool setup, cache transfers, installation, build,
