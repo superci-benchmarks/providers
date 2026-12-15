@@ -1,8 +1,10 @@
+![SuperCI Benchmarks — Which CI provider builds fastest?](assets/benchmarks.jpg)
+
 # CI Provider Benchmarks
 
-How long does it take to get a green build? We run the same pinned projects
-on different CI providers, first with an empty project cache and then with
-the cache restored on a fresh machine.
+We time real builds and tests on different CI providers. Each project runs
+twice at the same commit, first with an empty cache and then on a fresh
+machine with the cache restored. Every result links to the job that produced it.
 
 [Methodology](methodology/README.md) · [Raw observations](data/runs) · [Latest JSON](data/latest.json) · [Workflow runs](https://github.com/superci-benchmarks/providers/actions/workflows/round.yml)
 
