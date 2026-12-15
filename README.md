@@ -57,8 +57,10 @@ models can vary even at the same size. Treat a single pair as a baseline.
 
 Maintainers [start each round manually](https://github.com/superci-benchmarks/providers/actions/workflows/round.yml).
 The [profiles](providers) cover GitHub, Blacksmith, Groundbox and Avrea at
-4 vCPU and 16 GiB. Blacksmith also has a 2 vCPU profile with 8 GiB. Celesto
-Standard has 2 vCPU and 4 GiB. Only measured configurations appear above.
+4 vCPU and 16 GB. At 2 vCPU and 8 GB we compare Blacksmith, Groundbox and
+Celesto Memory. Celesto Standard has 2 vCPU and 4 GB. Only measured
+configurations appear above. [Round notes](data/README.md#round-notes) explain
+known setup delays and incomplete samples.
 Compare like sizes and cache states. A public GitHub job has different
 resources and billing from a standard private job.
 
