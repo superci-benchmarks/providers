@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import sys
+from decimal import Decimal
+from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = json.loads((ROOT / "suite.json").read_text())
@@ -23,34 +24,46 @@ def select(value, allowed):
     return items
 
 
-def reserved_units(profiles, jobs):
-    # Every selected project makes two jobs. Round up an extra minute for cleanup.
-    return sum((TIMEOUT + 1) * len(SUITE["cache_states"]) * jobs *
-               PROFILES[k].get("allowance", {}).get("units_per_minute", 0) for k in profiles)
+def reservation(profile, minutes):
+    """Weighted minutes for minute plans, microdollars for credit plans."""
+    allowance = profile.get("allowance", {})
+    if "credit_usd" in allowance:
+        rate = max(Decimal(r["usd_per_minute"]) for r in profile["rates"])
+        return int((rate * minutes * 1_000_000).to_integral_value(rounding="ROUND_CEILING"))
+    return minutes * allowance.get("units_per_minute", 0)
 
 
-def prior_units(month):
-    used = 0
-    for path in (ROOT / "data/runs").glob(month + "-*.jsonl"):
+def prior_units(month, root=ROOT):
+    used = Counter()
+    for path in (root / "data/runs").glob("*.jsonl"):
         for line in path.read_text().splitlines():
             row = json.loads(line)
-            if row["provider"] == "blacksmith":
-                # Charge the full reservation even for failed or missing jobs.
-                used += row["reserved_units"]
+            allowance = PROFILES.get(row["profile"], {}).get("allowance", {})
+            if row["at"].startswith(month) or allowance.get("monthly") is False:
+                used[row["provider"]] += row["reserved_units"]
     return used
 
 
-def plan(providers, projects, free_only=False, spent=0):
+def plan(providers, projects, free_only=(), spent=None):
     profiles = select(providers, PROFILES)
     workloads = select(projects, WORKLOADS)
-    reserve = reserved_units(profiles, len(workloads))
-    if reserve and not free_only:
-        raise ValueError("Blacksmith requires a verified free-only installation")
-    if reserve and spent + reserve > PROFILES["blacksmith"]["allowance"]["monthly_minutes"]:
-        profiles = [k for k in profiles if PROFILES[k]["provider"] != "blacksmith"]
-        print("Skipping Blacksmith to preserve the monthly allowance", file=sys.stderr)
-        if not profiles:
-            raise ValueError("No profiles fit this month's remaining budget")
+    # Reserve both jobs at the full timeout plus a minute per job for cleanup.
+    # A provider's sizes draw from the same pool. Never silently omit a provider.
+    reserved = Counter()
+    for key in profiles:
+        spec = PROFILES[key]
+        vendor = spec["provider"]
+        if vendor == "github":
+            continue
+        allowance = spec["allowance"]
+        if vendor not in free_only:
+            raise ValueError(f"{vendor} requires a verified free-only installation")
+        limit = (allowance["credit_usd"] * 1_000_000 if "credit_usd" in allowance
+                 else allowance["monthly_minutes"])
+        reserved[vendor] += (reservation(spec, TIMEOUT + 1)
+                             * len(SUITE["cache_states"]) * len(workloads))
+        if (spent or {}).get(vendor, 0) + reserved[vendor] > limit:
+            raise ValueError(f"Insufficient remaining allowance for {vendor}")
     return [dict(provider=p, label=PROFILES[p]["label"], project=w, timeout=TIMEOUT,
                  **{k: v for k, v in WORKLOADS[w].items()
                     if k in ("repository", "sha", "node", "pnpm", "rust")})
@@ -60,6 +73,6 @@ def plan(providers, projects, free_only=False, spent=0):
 if __name__ == "__main__":
     profiles = os.getenv("PROFILES") or "github"
     items = plan(profiles, os.getenv("WORKLOADS") or "all",
-                 os.getenv("BLACKSMITH_FREE_ONLY") == "true",
+                 {p.strip() for p in os.getenv("FREE_ONLY_PROVIDERS", "").split(",")},
                  prior_units(datetime.now(timezone.utc).strftime("%Y-%m")))
     print("pairs=" + json.dumps(items, separators=(",", ":")))

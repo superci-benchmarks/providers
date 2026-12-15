@@ -35,13 +35,12 @@ models can vary even at the same size. Treat a single pair as a baseline.
 | [Vue](workloads/vue/workload.json) | Build all packages and run the unit projects with Vitest | pnpm store |
 | [ripgrep](workloads/ripgrep/workload.json) | Build in release mode and run the Rust workspace tests | Cargo registry and target directory |
 
-We schedule the GitHub baseline for Tuesdays at 06:17 UTC on public Ubuntu
-24.04 machines. Maintainers can also start additional rounds the same day.
-
-[Provider profiles](providers) also describe two optional Blacksmith sizes.
-Only configurations with actual observations appear above. Compare like sizes
-and cache states. A public GitHub job has different resources and billing from
-a standard private job.
+Maintainers [start each round manually](https://github.com/superci-benchmarks/providers/actions/workflows/round.yml).
+The [profiles](providers) cover GitHub, Blacksmith, Groundbox and Avrea at
+4 vCPU and 16 GiB. Blacksmith also has a 2 vCPU profile with 8 GiB. Celesto
+Standard has 2 vCPU and 4 GiB. Only measured configurations appear above.
+Compare like sizes and cache states. A public GitHub job has different
+resources and billing from a standard private job.
 
 ## Reproduce a workload
 

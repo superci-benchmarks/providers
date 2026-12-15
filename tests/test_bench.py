@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from archive import append, rebuild
 from collect import NUMBERS, collect, price, rate_at
-from plan import PROFILES, ROOT, WORKLOADS, plan, reserved_units
+from plan import PROFILES, ROOT, WORKLOADS, plan, prior_units, reservation
 
 
 class Pilot(unittest.TestCase):
@@ -53,8 +53,11 @@ class Pilot(unittest.TestCase):
 
     def test_pilot_sizes(self):
         self.assertEqual(len(plan("github", "all")), 2)
-        self.assertEqual(len(plan("all", "all", True)), 6)
-        self.assertEqual(reserved_units(PROFILES, 2), 156)
+        enabled = {"blacksmith", "groundbox", "avrea", "celesto"}
+        self.assertEqual(len(plan("all", "all", enabled)), 12)
+        self.assertEqual(reservation(PROFILES["groundbox"], 13), 26)
+        self.assertEqual(reservation(PROFILES["avrea"], 13), 104000)
+        self.assertEqual(reservation(PROFILES["celesto"], 13), 6500)
         with self.assertRaises(ValueError):
             plan("self-hosted", "vue")
         with self.assertRaises(ValueError):
@@ -63,9 +66,21 @@ class Pilot(unittest.TestCase):
     def test_default_deny_and_shared_budget(self):
         with self.assertRaises(ValueError):
             plan("blacksmith", "all")
-        self.assertEqual(plan("all", "all", True, 2900), plan("github", "all"))
         with self.assertRaises(ValueError):
-            plan("blacksmith-2", "all", True, 3000)
+            plan("github,groundbox", "all", {"blacksmith"})
+        plan("blacksmith,groundbox", "all", {"blacksmith", "groundbox"}, {"blacksmith": 2896})
+        with self.assertRaises(ValueError):
+            plan("blacksmith,blacksmith-2", "all", {"blacksmith"}, {"blacksmith": 2896})
+        with self.assertRaises(ValueError):
+            plan("avrea", "vue", {"avrea"}, {"avrea": 11_800_000})
+
+    def test_trial_does_not_reset(self):
+        rows = [dict(self.rows()[0], profile=k, provider=k, reserved_units=500)
+                for k in ("avrea", "celesto")]
+        self.archive(rows)
+        self.assertEqual(prior_units("2026-12", self.root), {"avrea": 500, "celesto": 500})
+        self.assertEqual(prior_units("2027-01", self.root), {"celesto": 500})
+        self.assertEqual(price(PROFILES["avrea"]["rates"][0], 15000), "0.002")
 
     def test_pricing_at_the_time(self):
         spec = PROFILES["blacksmith"]

@@ -54,19 +54,26 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
 
 ## Operating the public pilot
 
-1. Dispatch CI provider benchmarks on main. The default profile is
-   `github`. Choose one project or both. Inspect the first report before
-   setting the repository variable `WEEKLY_ENABLED=true` for Tuesday at 06:17 UTC.
-2. Keep the public benchmark organization separate from other installations.
-   Only enable Blacksmith after verifying this organization has a free-only
-   account, no paid fallback and no unrelated usage. Set `BLACKSMITH_FREE_ONLY=true`
-   and select `github,blacksmith,blacksmith-2` via dispatch or the
-   `BENCHMARK_PROVIDERS` repository variable.
-3. For each Blacksmith project the planner reserves two 12-minute timeouts
-   plus a minute per job, weighted at two units for the four-core profile and
-   one for two cores. It skips Blacksmith when reservations would exceed its
-   shared monthly allowance. This ledger cannot see cancelled rounds or external
-   billing. The provider-side stop is essential.
+1. Start each round manually on main. The default profile is `github`.
+   Choose one project or both. The benchmark workflow has no schedule.
+2. Install each provider app only on this repository. Verify usable free credit
+   and no paid fallback in its console before adding its key to the comma-separated
+   repository variable `FREE_ONLY_PROVIDERS`. Remove it on expiry or plan changes.
+   Example for a matched 4 vCPU, 16 GiB comparison once those accounts are ready:
+
+   ```sh
+   gh workflow run round.yml --ref main -f profiles=github,blacksmith,groundbox,avrea -f workloads=all
+   ```
+
+   Use `blacksmith-2` or `celesto` for smaller machines. Their memory differs.
+3. The planner reserves 13 minutes per job, including one minute for cleanup.
+   Blacksmith and [Groundbox](https://groundbox.dev/docs/ci/labels) reserve
+   weighted 2-vCPU minutes. [Avrea](https://avrea.com/pricing) and
+   [Celesto](https://celesto.ai/ci) reserve millionths of a dollar. The latter's
+   trial is one-time, expires after 30 days and covers at most two CPUs.
+   Celesto cost uses job seconds as a proxy for runtime. Preparation and
+   cleanup can increase the actual bill. The ledger cannot see cancelled
+   rounds, external usage or expired credits. The provider-side stop is essential.
 4. Only the trusted GitHub report job writes to main. Provider jobs get read
    access and no publishing secrets. The collector accepts a fixed set of fields
    and never runs files from the benchmark artifacts. Publication uses a normal

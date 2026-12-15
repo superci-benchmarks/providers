@@ -6,7 +6,7 @@ import math
 import os
 from pathlib import Path
 
-from plan import PROFILES, SUITE, WORKLOADS
+from plan import PROFILES, SUITE, WORKLOADS, reservation
 from measure import PHASES
 
 NUMBERS = {"user_s", "sys_s", "rss_kib", "blocks_in", "blocks_out", "major_faults",
@@ -133,7 +133,7 @@ def collect(pairs, jobs, run, folder):
                 job_id=job.get("id"), job_url=job.get("html_url"), started_at=started,
                 queue_ms=milliseconds(job.get("created_at"), started), duration_ms=elapsed,
                 steps_ms=steps, rate=rate, estimated_list_usd=price(rate, elapsed),
-                reserved_units=(pair["timeout"] + 1) * spec.get("allowance", {}).get("units_per_minute", 0),
+                reserved_units=reservation(spec, pair["timeout"] + 1),
                 sample=sample))
     return rows
 

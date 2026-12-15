@@ -91,7 +91,7 @@ def table(summary):
         if s["url"]:
             latest = f"[{latest}]({s['url']})"
         usd = s["latest_list_usd"]
-        cost = "—" if usd is None else f"${usd}"
+        cost = "—" if usd is None else "$" + f"{float(usd):.6f}".rstrip("0").rstrip(".")
         lines.append(f"| {project} | {provider} · {s['cores']} vCPU | {s['state'].title()} | "
                      f"{latest} | {seconds(s['median_ms'])} | {cost} | "
                      f"{s['successful']}/{s['attempts']} |")

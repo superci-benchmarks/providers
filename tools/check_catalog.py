@@ -34,8 +34,9 @@ def differences(catalog, observed):
             free = spec["allowance"]
             if free["units_per_minute"] != actual["units_per_minute"]:
                 yield f"{profile}: free minute weight changed"
-            if free["monthly_minutes"] != provider["allowance"].get("monthly_minutes"):
-                yield f"{profile}: monthly allowance changed"
+            for key, value in provider["allowance"].items():
+                if free.get(key) != value:
+                    yield f"{profile}: {key} changed"
 
 
 if __name__ == "__main__":

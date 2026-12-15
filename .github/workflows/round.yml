@@ -1,12 +1,11 @@
 name: CI provider benchmarks
 on:
-  schedule:
-    - cron: '17 6 * * 2'
   workflow_dispatch:
     inputs:
       profiles:
-        description: Comma-separated profiles or all (leave blank for the configured default)
+        description: Profiles (github,blacksmith,groundbox,avrea,celesto,blacksmith-2)
         type: string
+        default: github
       workloads:
         description: Pinned workloads
         type: choice
@@ -23,7 +22,7 @@ jobs:
   plan:
     if: >-
       github.repository == 'superci-benchmarks/providers' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || vars.WEEKLY_ENABLED == 'true')
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -38,14 +37,15 @@ jobs:
       - id: matrix
         env:
           GH_TOKEN: ${{ github.token }}
-          PROFILES: ${{ inputs.profiles || vars.BENCHMARK_PROVIDERS }}
+          PROFILES: ${{ inputs.profiles }}
           WORKLOADS: ${{ inputs.workloads }}
-          BLACKSMITH_FREE_ONLY: ${{ vars.BLACKSMITH_FREE_ONLY }}
+          FREE_ONLY_PROVIDERS: ${{ vars.FREE_ONLY_PROVIDERS }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = public
           date -u '+at=%Y-%m-%dT%H:%M:%SZ' >> "$GITHUB_OUTPUT"
           python3 tools/plan.py >> "$GITHUB_OUTPUT"
   cold:
+    name: cold · ${{ matrix.provider }} · ${{ matrix.project }}
     needs: plan
     strategy:
       fail-fast: false
@@ -56,6 +56,7 @@ jobs:
       pair: ${{ toJSON(matrix) }}
       state: cold
   warm:
+    name: warm · ${{ matrix.provider }} · ${{ matrix.project }}
     needs: [plan, cold]
     if: "!cancelled() && needs.plan.result == 'success'"
     strategy:
