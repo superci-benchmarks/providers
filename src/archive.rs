@@ -263,10 +263,18 @@ fn summarize(rows: &[&V]) -> Result<V> {
     let mut summary = json!({"schema":1,"at":null,"url":null,"observations":rows.len(),"rounds":rounds,"series":series});
     if let Some(last) = rows.last() {
         summary["at"] = last["at"].clone();
-        summary["url"] = json!(format!(
-            "https://github.com/superci-benchmarks/providers/actions/runs/{}/attempts/{}",
-            last["run_id"], last["attempt"]
-        ));
+        // (Its run where it ran: a round of SuperCI's own rows runs in a repository its control plane serves.)
+        let run = last["job_url"]
+            .as_str()
+            .and_then(|u| u.split_once("/job/"))
+            .map(|(run, _)| run.to_string())
+            .unwrap_or_else(|| {
+                format!(
+                    "https://github.com/superci-benchmarks/providers/actions/runs/{}",
+                    last["run_id"]
+                )
+            });
+        summary["url"] = json!(format!("{run}/attempts/{}", last["attempt"]));
     }
     Ok(summary)
 }

@@ -17,5 +17,10 @@
   "cache_states": [
     "cold",
     "warm"
+  ],
+  "own_rows": [
+    "superci-aws",
+    "superci-cloudflare",
+    "superci-modal"
   ]
 }

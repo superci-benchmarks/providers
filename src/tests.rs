@@ -53,6 +53,26 @@ fn profiles_and_labels_are_reviewed() -> Result<()> {
     Ok(())
 }
 #[test]
+fn superci_own_rows_are_measured_by_themselves_where_allowed() -> Result<()> {
+    let cat = Catalog::load()?;
+    // Each, a cloud of SuperCI's, its label SuperCI's for 4 CPUs, unpriced and costing no allowance.
+    for k in ["superci-aws", "superci-cloudflare", "superci-modal"] {
+        let p = &cat.profiles[k];
+        assert!(p.own() && p.label.starts_with("superci/cpu=4/provider="), "{k}");
+        assert_eq!((p.rate("2026-12-18"), p.reservation(13)?), (None, 0));
+    }
+    // Only where OWN_ROWS is set: both workloads, cold and warm, each short.
+    let pairs = matrix("own", &[("OWN_ROWS", "true")], &[])?;
+    assert_eq!(pairs.len(), 6);
+    assert!(pairs.iter().all(|p| p["timeout"] == plan::OWN_TIMEOUT));
+    assert_eq!(matrix("own", &[("OWN_ROWS", "true"), ("PROFILES", "superci-modal"), ("WORKLOADS", "vue")], &[])?.len(), 1);
+    assert!(matrix("own", &[], &[]).is_err());
+    // Never in a provider round, nor a provider in theirs.
+    assert!(matrix("round", &[("PROFILES", "superci-aws")], &[]).is_err());
+    assert!(matrix("own", &[("OWN_ROWS", "true"), ("PROFILES", "github")], &[]).is_err());
+    Ok(())
+}
+#[test]
 fn budgets_cover_all_sizes_and_cleanup() {
     let test = |p, spent| {
         matrix(

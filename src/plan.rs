@@ -13,6 +13,10 @@ pub struct Suite {
     pub cache_states: Vec<String>,
     providers: Vec<String>,
     workloads: Vec<String>,
+    /// SuperCI's own rows (its clouds, run by a SuperCI control plane): measured only where `OWN_ROWS` is set, in a
+    /// repository whose jobs that control plane runs, and not priced here (SuperCI prices its own rows itself).
+    #[serde(default)]
+    pub own_rows: Vec<String>,
 }
 
 /// The SuperCI commit whose provider files price the runs (the `rev` of `superci-core` in Cargo.toml).
@@ -81,7 +85,14 @@ fn decimal(nano: u64) -> String {
         .normalize()
         .to_string()
 }
+/// The longest an own row's job may take (minutes): its cost kept small whatever the cloud.
+pub const OWN_TIMEOUT: u64 = 8;
 impl Profile {
+    /// Whether it is one of SuperCI's own rows: a cloud of SuperCI's provider files, its label SuperCI's.
+    pub fn own(&self) -> bool {
+        superci_core::catalog::provider(&self.provider)
+            .is_some_and(|p| p.kind == superci_core::catalog::Kind::Cloud)
+    }
     /// Its provider's machine for its label.
     fn machine(
         &self,
@@ -124,7 +135,7 @@ impl Profile {
         )
     }
     pub fn reservation(&self, minutes: u64) -> Result<u64> {
-        if self.provider == "github" {
+        if self.provider == "github" || self.own() {
             return Ok(0);
         }
         if self.allowance["credit_usd"].is_number() {
@@ -197,7 +208,7 @@ impl Catalog {
     pub fn load() -> Result<Self> {
         let suite: Suite = serde_json::from_value(read_json("suite.json")?)?;
         let mut profiles = BTreeMap::new();
-        for key in &suite.providers {
+        for key in suite.providers.iter().chain(&suite.own_rows) {
             let mut p: Profile =
                 serde_json::from_value(read_json(format!("providers/{key}.json"))?)?;
             p.allowance = allowance(&p)?;
@@ -210,6 +221,19 @@ impl Catalog {
     pub fn check(&self) -> Result<()> {
         let today = Utc::now().format("%Y-%m-%d").to_string();
         for (k, spec) in &self.profiles {
+            if spec.own() {
+                ensure!(
+                    self.suite.own_rows.contains(k),
+                    "{k}: a cloud's profile is one of own_rows"
+                );
+                let want = format!("superci/cpu={}/provider={}/", spec.cores, spec.provider);
+                ensure!(
+                    spec.label.starts_with(&want) && spec.arch == "x86_64",
+                    "{k}: its label is {want}…"
+                );
+                continue;
+            }
+            ensure!(!self.suite.own_rows.contains(k), "{k}: not a cloud of SuperCI's");
             let (_, m) = spec.machine().with_context(|| {
                 format!("{k}: {} is no machine of {}", spec.label, spec.provider)
             })?;
@@ -276,13 +300,25 @@ impl Catalog {
                 .get(p)
                 .with_context(|| format!("Unknown profile {p}"))?;
             let vendor = &spec.provider;
-            let timeout = if mode == "hardware" { 3 } else { 12 };
-            let copies = if mode == "round" {
+            ensure!(
+                spec.own() == (mode == "own"),
+                "{p}: SuperCI's own rows are measured by themselves (own)"
+            );
+            let timeout = if mode == "hardware" {
+                3
+            } else if mode == "own" {
+                OWN_TIMEOUT
+            } else {
+                12
+            };
+            let copies = if mode == "round" || mode == "own" {
                 self.suite.cache_states.len() as u64
             } else {
                 1
             };
-            if vendor != "github" {
+            if mode == "own" {
+                ensure!(get("OWN_ROWS") == "true", "SuperCI's own rows need OWN_ROWS");
+            } else if vendor != "github" {
                 ensure!(
                     enabled.contains(&vendor.as_str()),
                     "{vendor} requires a verified free-only installation"
@@ -348,6 +384,25 @@ impl Catalog {
                     }
                 }
             }
+            "own" => {
+                for p in select(
+                    match get("PROFILES") {
+                        "" => "all",
+                        p => p,
+                    },
+                    &self.suite.own_rows,
+                )? {
+                    for w in select(
+                        match get("WORKLOADS") {
+                            "" => "all",
+                            s => s,
+                        },
+                        &self.suite.workloads,
+                    )? {
+                        add(p, w, None)?;
+                    }
+                }
+            }
             "cache" => {
                 let (src, dst, w) = (get("SOURCE"), get("DESTINATION"), get("PROJECT"));
                 ensure!(
@@ -393,7 +448,7 @@ impl Catalog {
 /// how many of them a minute of its machine uses.
 fn allowance(p: &Profile) -> Result<V> {
     use superci_core::catalog::{Ctx, Free, Resets};
-    if p.provider == "github" {
+    if p.provider == "github" || p.own() {
         return Ok(V::Null);
     }
     let (provider, m) = p

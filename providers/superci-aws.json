@@ -1,0 +1,9 @@
+{
+  "provider": "aws",
+  "name": "SuperCI · AWS spot",
+  "label": "superci/cpu=4/provider=aws/image=ubuntu24",
+  "os": "ubuntu-24.04",
+  "arch": "x86_64",
+  "cores": 4,
+  "ram_gib": 16
+}
