@@ -241,9 +241,9 @@ pub fn rows(
                 }
             };
             let mut row = json!({"run_id":run_id,"attempt":attempt,"harness":run["harness"],"at":at,
-                "catalog_sha256":cat.suite.catalog_sha256,"provider":p.provider,"profile":key,"label":p.label,"cores":p.cores,"ram_gib":p.ram_gib,
+                "registry":plan::REGISTRY,"provider":p.provider,"profile":key,"label":p.label,"cores":p.cores,"ram_gib":p.ram_gib,
                 "job_id":job["id"],"started_at":start,"queue_ms":ms(&job["created_at"],start),"duration_ms":duration,
-                "rate":rate,"estimated_list_usd":plan::price(rate,duration)?,"reserved_units":p.reservation(pair.timeout+1)?});
+                "rate":rate,"estimated_list_usd":plan::price(rate.as_ref(),duration)?,"reserved_units":p.reservation(pair.timeout+1)?});
             let mut outcome;
             if let Some(work) = &work {
                 outcome = status(job, &sample, p, work, &state, out.get(base));

@@ -45,8 +45,8 @@ enum Cmd {
         #[arg(long)]
         append: Option<PathBuf>,
     },
-    /// Compare provider profiles against a pinned SuperCI export.
-    CheckCatalog { snapshot: PathBuf },
+    /// Check each profile is a machine of SuperCI's provider files (at the pinned commit) with a price today.
+    CheckCatalog,
     /// Print a validated Actions matrix without starting jobs.
     Plan {
         #[arg(default_value = "round")]
@@ -96,7 +96,7 @@ fn main() -> Result<()> {
             println!("{}", archive::rebuild(root, &cat, true)?);
             Ok(())
         }
-        Cmd::CheckCatalog { snapshot } => plan::Catalog::load()?.check(&snapshot),
+        Cmd::CheckCatalog => plan::Catalog::load()?.check(),
         Cmd::Plan { mode } => plan::Catalog::load()?.plan(&mode),
         Cmd::Verify { file } => {
             let rows = archive::lines(&file)?;

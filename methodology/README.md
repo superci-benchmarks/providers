@@ -20,7 +20,7 @@ cause recompilation. A restored directory never guarantees a faster build.
 ## The benchmark CLI
 
 The planning job builds one static Linux x86-64 binary from the same commit
-as the workload definitions. It checks the provider catalog and passes the
+as the workload definitions. It checks the provider profiles and passes the
 binary’s SHA-256 digest directly to the measured jobs and the report job.
 Each job checks that digest before running the downloaded CLI. Compilation
 is outside the measured job. Checkout and CLI download count toward total
@@ -78,8 +78,7 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
    ```
 
    For 2 vCPU and 8 GB, select `blacksmith-2,groundbox-2,celesto-memory`.
-   [Celesto Memory](https://celesto.ai/ci) is a benchmark-only label until it
-   appears in the router catalog. It shares the trial credit with the 4 GB
+   [Celesto Memory](https://celesto.ai/ci) shares the trial credit with the 4 GB
    `celesto` profile. Minimal images may need a pinned rustup bootstrap.
    This counts toward setup time. GitHub public Linux has no matched 2-core
    baseline in this suite.
@@ -99,21 +98,25 @@ and [Blacksmith pricing](https://www.blacksmith.sh/pricing).
 5. Do not publish a winner based on one pair. Reproduce anomalies in separate
    rounds, report failures and note any differences in resources and pricing.
 
-## Reviewing a catalog update
+## Prices
 
-The pilot uses standalone provider profiles so each checkout can reproduce a
-round offline from its own configuration. Each observation records the SHA-256
-of the reviewed SuperCI catalog alongside its own pricing assumptions. To
-compare the current profiles with a dated SuperCI export, run
+A profile names only the machine it measures: its label, cores, memory, system
+and architecture. Prices, billing increments and free amounts come from
+SuperCI's provider files (`providers/<id>/provider.json` in
+[supercorp-ai/superci](https://github.com/supercorp-ai/superci)), the same
+files SuperCI prices jobs with. `Cargo.toml` pins the commit. Each run is priced
+by the row in effect on the day it started, for a public repository, and its
+observation records that row and the commit (`registry`). Runs recorded before
+then keep the rate they were recorded with. To check that every profile is still
+a machine of those files, with a price today, run
 
 ```sh
-superci-benchmarks check-catalog providers/catalog/2026-12-15.json
+superci-benchmarks check-catalog
 ```
 
-The check uses the public variant of GitHub's Ubuntu label. It reports changes
-in cores, architecture, memory, prices and Blacksmith's shared allowance.
-Review changes before updating the profile history and the digest in
-`suite.json`. This check never enables a new provider.
+The check uses the public size of GitHub's Ubuntu label. A price change is a
+new dated row in SuperCI's files; moving the pin picks it up. This check never
+enables a new provider.
 
 ## Hardware diagnostics v1
 

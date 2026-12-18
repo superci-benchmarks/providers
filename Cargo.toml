@@ -17,6 +17,7 @@ rust_decimal = { version = "1", default-features = false }
 serde = {version = "1", features = ["derive"]}
 serde_json = {version = "1", features = ["preserve_order"]}
 sha2 = "0.10"
+superci-core = { git = "https://github.com/supercorp-ai/superci", rev = "ab79556e36cbaf272fdb95d65490d48f99f1a9a8" }
 tempfile = "3"
 
 [profile.release]

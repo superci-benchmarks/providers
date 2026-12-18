@@ -124,8 +124,7 @@
     "rate",
     "estimated_list_usd",
     "reserved_units",
-    "sample",
-    "catalog_sha256"
+    "sample"
   ],
   "properties": {
     "schema": {
@@ -286,6 +285,41 @@
             }
           },
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A price row from SuperCI's provider files.",
+          "required": [
+            "amount",
+            "per",
+            "billing_increment_s",
+            "source",
+            "registry"
+          ],
+          "properties": {
+            "amount": {
+              "type": "string"
+            },
+            "per": {
+              "enum": [
+                "second",
+                "minute",
+                "hour"
+              ]
+            },
+            "billing_increment_s": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source": {
+              "type": "string"
+            },
+            "registry": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            }
+          },
+          "additionalProperties": false
         }
       ]
     },
@@ -406,6 +440,11 @@
     "catalog_sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "registry": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$",
+      "description": "The SuperCI commit whose provider files priced the run."
     }
   },
   "additionalProperties": false

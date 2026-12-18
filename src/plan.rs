@@ -1,4 +1,7 @@
-//! Only reviewed profiles can produce workflow labels. Budgets are shared by vendor.
+//! Only reviewed profiles can produce workflow labels. Budgets are shared by vendor. Prices, billing and free
+//! amounts are SuperCI's provider files (`providers/<id>/provider.json` in supercorp-ai/superci), built into
+//! `superci-core` at the commit `Cargo.toml` pins: a run is priced by the rows in effect on its day, as SuperCI prices
+//! a job, for a public repository.
 use super::*;
 use chrono::Utc;
 use rust_decimal::{Decimal, prelude::ToPrimitive};
@@ -7,12 +10,13 @@ use std::collections::BTreeMap;
 #[derive(Deserialize)]
 pub struct Suite {
     pub version: u64,
-    pub catalog_sha256: String,
     pub cache_states: Vec<String>,
     providers: Vec<String>,
     workloads: Vec<String>,
-    benchmark_only: Vec<String>,
 }
+
+/// The SuperCI commit whose provider files price the runs (the `rev` of `superci-core` in Cargo.toml).
+pub const REGISTRY: &str = "ab79556e36cbaf272fdb95d65490d48f99f1a9a8";
 #[derive(Deserialize)]
 pub struct Profile {
     pub name: String,
@@ -22,8 +26,8 @@ pub struct Profile {
     pub ram_gib: u64,
     pub arch: String,
     pub os: String,
-    rates: Vec<V>,
-    #[serde(default)]
+    /// Its free amount, from its provider's file (credit_usd and monthly, or monthly_minutes; units_per_minute).
+    #[serde(skip)]
     allowance: V,
 }
 #[derive(Deserialize)]
@@ -40,39 +44,92 @@ pub struct Catalog {
     pub suite: Suite,
     pub profiles: BTreeMap<String, Profile>,
 }
+/// A rate's price and the seconds it is for: `usd_per_minute` (as runs recorded before SuperCI's provider files),
+/// or its `amount` for each `per` (`second`, `minute`, `hour`).
+fn unit(v: &V) -> Result<(Decimal, u64)> {
+    let dec = |k: &str| -> Result<Decimal> {
+        v[k].as_str()
+            .context("Missing price")?
+            .parse()
+            .ok()
+            .context("Invalid price")
+    };
+    if v.get("usd_per_minute").is_some() {
+        return Ok((dec("usd_per_minute")?, 60));
+    }
+    let per = match v["per"].as_str().context("Missing per")? {
+        "second" => 1,
+        "minute" => 60,
+        "hour" => 3600,
+        p => anyhow::bail!("Unknown per {p}"),
+    };
+    Ok((dec("amount")?, per))
+}
+/// A rate's price for a minute.
 fn usd(v: &V) -> Result<Decimal> {
-    v["usd_per_minute"]
-        .as_str()
-        .context("Missing price")?
-        .parse()
-        .ok()
-        .context("Invalid price")
+    let (amount, per) = unit(v)?;
+    Ok(amount * Decimal::from(60) / Decimal::from(per))
+}
+/// A day as milliseconds since 1970.
+fn day_ms(date: &str) -> Option<u64> {
+    let d = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    u64::try_from(d.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis()).ok()
+}
+/// Nano-dollars as an exact decimal.
+fn decimal(nano: u64) -> String {
+    Decimal::from_i128_with_scale(nano as i128, 9)
+        .normalize()
+        .to_string()
 }
 impl Profile {
-    pub fn rate(&self, date: &str) -> Option<&V> {
-        self.rates
+    /// Its provider's machine for its label.
+    fn machine(
+        &self,
+    ) -> Option<(
+        &'static superci_core::catalog::Provider,
+        &'static superci_core::catalog::Machine,
+    )> {
+        let p = superci_core::catalog::provider(&self.provider)?;
+        Some((
+            p,
+            p.labeled()
+                .find(|m| m.label == self.label || m.aliases.contains(&self.label.as_str()))?,
+        ))
+    }
+    /// Its price and billing rule on a day, from its provider's file: the price row for its machine in a public
+    /// repository, and how time is rounded.
+    pub fn rate(&self, date: &str) -> Option<V> {
+        use superci_core::catalog::{Ctx, Meter, Repos};
+        let (p, m) = self.machine()?;
+        let at = day_ms(date)? + 86_399_999;
+        let c = Ctx {
+            machine: Some(m),
+            repos: Some(Repos::Public),
+            ..Default::default()
+        };
+        let row = p.price(Meter::Machine, &c, at)?;
+        // (A row in effect that day, not only the first to come.)
+        if row.from_ms > at {
+            return None;
+        }
+        let billing = p.billing(Meter::Machine, &c, at);
+        let source = p
+            .sources
             .iter()
-            .filter_map(|r| {
-                let observed = r["observed_on"].as_str()?;
-                let effective = r["effective_from"].as_str().unwrap_or(observed);
-                (observed <= date && effective <= date).then_some(((effective, observed), r))
-            })
-            .max_by_key(|(k, _)| *k)
-            .map(|(_, r)| r)
+            .find(|s| s.id == row.source)
+            .map_or("", |s| s.url);
+        let per = format!("{:?}", row.per).to_lowercase();
+        Some(
+            json!({"amount":decimal(row.amount),"per":per,"billing_increment_s":billing.increment_ms.div_ceil(1000),"source":source,"registry":REGISTRY}),
+        )
     }
     pub fn reservation(&self, minutes: u64) -> Result<u64> {
         if self.provider == "github" {
             return Ok(0);
         }
         if self.allowance["credit_usd"].is_number() {
-            let rate = self
-                .rates
-                .iter()
-                .map(usd)
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .max()
-                .context("No price")?;
+            let today = Utc::now().format("%Y-%m-%d").to_string();
+            let rate = usd(&self.rate(&today).context("No price")?)?;
             return (rate * Decimal::from(minutes) * Decimal::from(1_000_000))
                 .ceil()
                 .to_u64()
@@ -94,18 +151,20 @@ pub fn price(rate: Option<&V>, ms: Option<u64>) -> Result<Option<String>> {
         .context("Billing increment")?;
     let seconds = ms.div_ceil(1000 * inc) * inc;
     // The original ledger uses 28 significant digits. Decimal supports only
-    // 28 fractional places, so shift sub-cent prices before dividing by 60.
-    let mut amount = usd(rate)? * Decimal::from(seconds);
+    // 28 fractional places, so shift sub-cent prices before dividing by the
+    // seconds a price is for.
+    let (rate, per) = unit(rate)?;
+    let mut amount = rate * Decimal::from(seconds);
     ensure!(!amount.is_sign_negative(), "Negative rate");
     if amount.is_zero() {
         return Ok(Some("0".into()));
     }
     let mut shift = 0;
-    while amount < Decimal::from(6) {
+    while amount * Decimal::TEN < Decimal::from(per) {
         amount *= Decimal::TEN;
         shift += 1;
     }
-    let value = (amount / Decimal::from(60))
+    let value = (amount / Decimal::from(per))
         .round_sf(28)
         .context("Price overflow")?
         .normalize()
@@ -139,44 +198,21 @@ impl Catalog {
         let suite: Suite = serde_json::from_value(read_json("suite.json")?)?;
         let mut profiles = BTreeMap::new();
         for key in &suite.providers {
-            profiles.insert(
-                key.clone(),
-                serde_json::from_value(read_json(format!("providers/{key}.json"))?)?,
-            );
+            let mut p: Profile =
+                serde_json::from_value(read_json(format!("providers/{key}.json"))?)?;
+            p.allowance = allowance(&p)?;
+            profiles.insert(key.clone(), p);
         }
         Ok(Self { suite, profiles })
     }
-    pub fn check(&self, path: &Path) -> Result<()> {
-        let snap = read_json(path)?;
-        ensure!(snap["schema"] == 1, "Unexpected catalog schema");
-        let date = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .context("Catalog date")?;
+    /// Each profile is a machine of its provider's file, as it says (GitHub's in a public repository: its bigger
+    /// size there), with a price in effect today.
+    pub fn check(&self) -> Result<()> {
+        let today = Utc::now().format("%Y-%m-%d").to_string();
         for (k, spec) in &self.profiles {
-            let vendor = &snap["providers"][&spec.provider];
-            let matches = vendor["profiles"]
-                .as_array()
-                .context("No profiles")?
-                .iter()
-                .filter(|r| {
-                    r["label"] == spec.label && (r["scope"] == "public" || r["scope"] == "any")
-                })
-                .collect::<Vec<_>>();
-            if !spec.allowance.is_null() {
-                for (field, v) in vendor["allowance"]
-                    .as_object()
-                    .context("Missing allowance")?
-                {
-                    ensure!(spec.allowance[field] == *v, "{k}: {field} changed");
-                }
-            }
-            if self.suite.benchmark_only.contains(k) {
-                ensure!(matches.is_empty(), "{k}: review benchmark-only status");
-                continue;
-            }
-            ensure!(matches.len() == 1, "{k}: expected one public profile");
-            let r = matches[0];
+            let (_, m) = spec.machine().with_context(|| {
+                format!("{k}: {} is no machine of {}", spec.label, spec.provider)
+            })?;
             let arch = match spec.arch.as_str() {
                 "x86_64" => "x64",
                 "aarch64" => "arm64",
@@ -188,32 +224,21 @@ impl Catalog {
                 .next()
                 .unwrap()
                 .replace("ubuntu", "linux");
+            let (cpu, ram) = m.public.unwrap_or((m.cpu, m.ram_gb));
             ensure!(
-                r["cores"] == spec.cores
-                    && r["ram_gib"] == spec.ram_gib
-                    && r["os"] == os
-                    && r["arch"] == arch,
+                (cpu as u64, ram as u64, m.os, m.arch)
+                    == (spec.cores, spec.ram_gib, os.as_str(), arch),
                 "{k}: machine changed"
             );
-            ensure!(
-                usd(spec.rate(date).context("Missing dated rate")?)? == usd(r)?,
-                "{k}: price changed"
-            );
-            if !spec.allowance.is_null() {
-                ensure!(
-                    spec.allowance["units_per_minute"].as_f64() == r["units_per_minute"].as_f64(),
-                    "{k}: minute weight changed"
-                );
-            }
+            ensure!(spec.rate(&today).is_some(), "{k}: no price today");
         }
-        ensure!(
-            digest(path)? == self.suite.catalog_sha256,
-            "Review snapshot digest before repinning"
-        );
         for key in &self.suite.workloads {
             workload(key)?;
         }
-        println!("Verified {} profiles against {date}", self.profiles.len());
+        println!(
+            "Verified {} profiles against SuperCI's provider files at {REGISTRY}",
+            self.profiles.len()
+        );
         Ok(())
     }
     pub fn spent(&self, root: &Path, month: &str) -> Result<Budget> {
@@ -362,4 +387,33 @@ impl Catalog {
         println!("pairs={}", json!(pairs));
         Ok(())
     }
+}
+
+/// A profile's free amount from its provider's file: a credit (and whether it is monthly) or monthly minutes, and
+/// how many of them a minute of its machine uses.
+fn allowance(p: &Profile) -> Result<V> {
+    use superci_core::catalog::{Ctx, Free, Resets};
+    if p.provider == "github" {
+        return Ok(V::Null);
+    }
+    let (provider, m) = p
+        .machine()
+        .with_context(|| format!("{} is no machine of {}", p.label, p.provider))?;
+    let at = day_ms(&Utc::now().format("%Y-%m-%d").to_string()).context("today")?;
+    let c = Ctx::machine(m);
+    // (A whole number of units a minute, as budgets count them.)
+    let units = m.units_per_minute(m.cpu).ceil() as u64;
+    let monthly = provider
+        .free_row(&c, at)
+        .is_some_and(|r| r.resets != Resets::Never);
+    Ok(match provider.free(&c, at) {
+        Free::Credit { usd } => {
+            json!({"credit_usd": usd / 1_000_000_000, "monthly": monthly, "units_per_minute": units})
+        }
+        Free::Minutes(n) => json!({"monthly_minutes": n, "units_per_minute": units}),
+        f => anyhow::bail!(
+            "{}: a free amount the benchmarks do not count ({f:?})",
+            p.provider
+        ),
+    })
 }

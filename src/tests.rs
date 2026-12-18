@@ -17,7 +17,7 @@ fn matrix(mode: &str, env: &[(&str, &str)], spent: &[(&str, u64)]) -> Result<Vec
 #[test]
 fn profiles_and_labels_are_reviewed() -> Result<()> {
     let cat = Catalog::load()?;
-    cat.check(Path::new("providers/catalog/2026-12-15.json"))?;
+    cat.check()?;
     assert_eq!(matrix("round", &[], &[])?.len(), 2);
     assert_eq!(
         matrix(
@@ -107,28 +107,57 @@ fn trial_does_not_reset() -> Result<()> {
 }
 #[test]
 fn effective_dates_and_exact_pricing() -> Result<()> {
-    let mut profile = read_json("providers/blacksmith.json")?;
-    let mut next = profile["rates"][0].clone();
-    next["effective_from"] = json!("2027-01-01");
-    next["usd_per_minute"] = json!("0.006");
-    profile["rates"].as_array_mut().unwrap().push(next);
-    let p = serde_json::from_value::<plan::Profile>(profile)?;
-    assert!(p.rate("2025-01-01").is_none());
-    let rate = p.rate("2026-12-31");
-    assert_eq!(plan::price(rate, Some(60000))?.unwrap(), "0.008");
-    assert_eq!(plan::price(rate, Some(60001))?.unwrap(), "0.016");
-    assert_eq!(plan::price(rate, None)?, None);
-    assert_eq!(
-        plan::price(p.rate("2027-01-01"), Some(1000))?.unwrap(),
-        "0.006"
-    );
+    // Each run at the price in effect on its day, from SuperCI's provider files: none before a provider's first row.
+    let cat = Catalog::load()?;
+    let bs = &cat.profiles["blacksmith"];
+    assert!(bs.rate("2025-01-01").is_none());
+    let rate = bs.rate("2026-12-31");
+    assert_eq!(rate.as_ref().unwrap()["registry"], plan::REGISTRY);
+    assert_eq!(plan::price(rate.as_ref(), Some(60000))?.unwrap(), "0.008");
+    assert_eq!(plan::price(rate.as_ref(), Some(60001))?.unwrap(), "0.016");
+    assert_eq!(plan::price(rate.as_ref(), None)?, None);
+    // By the second; Groundbox's prices from 2026-12-01; an hourly price exact; GitHub's free in public repositories.
     assert_eq!(
         plan::price(
-            Catalog::load()?.profiles["avrea"].rate("2026-12-15"),
+            cat.profiles["avrea"].rate("2026-12-15").as_ref(),
             Some(15000)
         )?
         .unwrap(),
         "0.002"
+    );
+    assert_eq!(
+        plan::price(
+            cat.profiles["groundbox"].rate("2026-12-15").as_ref(),
+            Some(60000)
+        )?
+        .unwrap(),
+        "0.007"
+    );
+    let memory = cat.profiles["celesto-memory"].rate("2026-12-15").unwrap();
+    assert_eq!(
+        (memory["amount"].as_str(), memory["per"].as_str()),
+        (Some("0.04"), Some("hour"))
+    );
+    assert_eq!(
+        plan::price(Some(&memory), Some(90000))?.unwrap(),
+        "0.001333333333333333333333333333"
+    );
+    assert_eq!(
+        plan::price(
+            cat.profiles["github"].rate("2026-12-15").as_ref(),
+            Some(60000)
+        )?
+        .unwrap(),
+        "0"
+    );
+    // A run recorded before them keeps its own rate.
+    assert_eq!(
+        plan::price(
+            Some(&json!({"usd_per_minute":"0.008","billing_increment_s":1})),
+            Some(30000)
+        )?
+        .unwrap(),
+        "0.004"
     );
     Ok(())
 }
