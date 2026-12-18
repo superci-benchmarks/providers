@@ -30,6 +30,9 @@ pub struct Profile {
     pub ram_gib: u64,
     pub arch: String,
     pub os: String,
+    /// Threads a physical core gives, where its provider says or it was measured: checked against each run.
+    #[serde(default)]
+    pub threads_per_core: Option<u64>,
     /// Its free amount, from its provider's file (credit_usd and monthly, or monthly_minutes; units_per_minute).
     #[serde(skip)]
     allowance: V,

@@ -392,6 +392,10 @@
                 "cores": {
                   "type": "number",
                   "minimum": 0
+                },
+                "threads_per_core": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               },
               "additionalProperties": false

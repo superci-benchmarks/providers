@@ -72,6 +72,12 @@ pub fn machine() -> Result<V> {
         m["model"] = json!(sys("hw.model")?);
         m["cpu"] = json!(sys("machdep.cpu.brand_string")?);
         m["cores"] = json!(sys("hw.logicalcpu")?.parse::<u64>()?);
+        if let (Ok(l), Ok(p)) = (sys("hw.logicalcpu"), sys("hw.physicalcpu"))
+            && let (Ok(l), Ok(p)) = (l.parse::<u64>(), p.parse::<u64>())
+            && p > 0
+        {
+            m["threads_per_core"] = json!(l / p);
+        }
         m["ram_mib"] = json!(sys("hw.memsize")?.parse::<u64>()? / 1048576);
     } else {
         let root = group();
@@ -110,8 +116,24 @@ pub fn machine() -> Result<V> {
             .parse::<u64>()
             .unwrap_or(u64::MAX);
         m["ram_mib"] = json!(ram.min(limit / 1048576));
+        // Threads a physical core gives, as the kernel says them (none said: not known here).
+        if let Some(n) = siblings(&read("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list")) {
+            m["threads_per_core"] = json!(n);
+        }
     }
     Ok(m)
+}
+
+/// How many CPUs a sibling list names (`0`, `0,4`, `0-1`): none when it is empty or unread.
+pub fn siblings(list: &str) -> Option<u64> {
+    let mut n = 0;
+    for part in list.trim().split(',').filter(|p| !p.is_empty()) {
+        n += match part.split_once('-') {
+            Some((a, b)) => b.parse::<u64>().ok()?.checked_sub(a.parse::<u64>().ok()?)? + 1,
+            None => part.parse::<u64>().map(|_| 1).ok()?,
+        };
+    }
+    (n > 0).then_some(n)
 }
 
 pub fn traffic() -> Option<[u64; 2]> {

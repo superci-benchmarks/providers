@@ -151,10 +151,21 @@ fn routing(rows: &[&V], cat: &plan::Catalog) -> Result<V> {
         };
         let (mut logs, mut spreads, mut waits, mut samples, mut failed, mut attempts) =
             (vec![], vec![], vec![], 0, 0, 0);
+        // (The processors its recent runs had, as they said them: a cloud's row may get any of several.)
+        let (mut models, mut threads) = (BTreeSet::new(), BTreeSet::new());
         for (k, all) in by {
             let rs = recent(all);
             let t = times(&rs);
             attempts += rs.len();
+            for r in &rs {
+                let m = &r["sample"]["machine"];
+                if let Some(c) = m["cpu"].as_str().filter(|c| *c != "unknown") {
+                    models.insert(c.to_string());
+                }
+                if let Some(t) = m["threads_per_core"].as_u64() {
+                    threads.insert(t);
+                }
+            }
             failed += rs.iter().filter(|r| r["status"] != "success").count();
             samples += t.len();
             waits.extend(
@@ -188,6 +199,7 @@ fn routing(rows: &[&V], cat: &plan::Catalog) -> Result<V> {
             "speed": (!logs.is_empty()).then(|| round((logs.iter().sum::<f64>() / logs.len() as f64).exp(), 3)),
             "workloads": logs.len(), "spread": mid(spreads).map(|s| round(s, 3)), "samples": samples,
             "queue_ms": mid(waits).map(|w| w.round() as u64), "failed": failed, "attempts": attempts,
+            "cpu_models": models, "threads_per_core": (threads.len() == 1).then(|| threads.first().copied()).flatten(),
         }));
     }
     let at = rows

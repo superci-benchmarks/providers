@@ -392,9 +392,20 @@ fn routing_speeds_against_the_baseline() -> Result<()> {
     let github = profiles.iter().find(|p| p["profile"] == archive::BASELINE).unwrap();
     assert_eq!(github["speed"], json!(1.0));
     for p in profiles {
-        assert!(p["speed"].as_f64().is_some_and(|s| s > 0.0), "{p}");
+        // (A profile none of whose runs counted, as one of the wrong size: no speed, said by its failures.)
+        assert!(p["speed"].as_f64().is_some_and(|s| s > 0.0) || (p["speed"].is_null() && p["samples"] == 0 && p["failed"].as_u64() > Some(0)), "{p}");
+        assert!(p["cpu_models"].is_array() && (p["threads_per_core"].is_null() || p["threads_per_core"].as_u64() > Some(0)), "{p}");
         assert!(p["attempts"].as_u64() >= p["samples"].as_u64());
         assert!(["x64", "arm64"].contains(&p["arch"].as_str().unwrap()));
     }
     Ok(())
+}
+#[test]
+fn threads_per_core_are_read_from_the_kernels_sibling_lists() {
+    use telemetry::siblings;
+    assert_eq!(
+        [siblings("0\n"), siblings("0,4"), siblings("0-1"), siblings("0-1,8-9")],
+        [Some(1), Some(2), Some(2), Some(4)]
+    );
+    assert_eq!([siblings(""), siblings("x"), siblings("3-1")], [None, None, None]);
 }

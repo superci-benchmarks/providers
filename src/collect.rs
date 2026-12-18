@@ -107,7 +107,12 @@ fn ms(start: &V, end: &V) -> Option<u64> {
 }
 fn matches_machine(sample: &V, p: &Profile) -> bool {
     let m = &sample["machine"];
-    m["cores"].as_f64() == Some(p.cores as f64) && m["arch"] == p.arch && m["os"] == p.os
+    m["cores"].as_f64() == Some(p.cores as f64)
+        && m["arch"] == p.arch
+        && m["os"] == p.os
+        && (p.threads_per_core.is_none()
+            || m["threads_per_core"].is_null()
+            || m["threads_per_core"].as_u64() == p.threads_per_core)
 }
 fn status<'a>(
     job: &'a V,
