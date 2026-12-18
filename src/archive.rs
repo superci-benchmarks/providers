@@ -88,6 +88,115 @@ fn median(mut times: Vec<u64>) -> V {
         json!(times[i])
     }
 }
+/// The baseline profile speeds are measured against.
+pub const BASELINE: &str = "github";
+/// How many of a series' latest comparable attempts its numbers come from.
+const RECENT: usize = 20;
+
+/// What SuperCI's router reads (built into each release): for each profile, how fast it ran the standard workloads
+/// against the baseline (the geometric mean, over the workloads and cache states both ran, of the baseline's median
+/// time over its own), how much its times spread (the median of each series' standard deviation of log time), its
+/// median wait for a machine, and how many of its recent attempts failed.
+fn routing(rows: &[&V], cat: &plan::Catalog) -> Result<V> {
+    // (Each profile's recent attempts, by workload and cache state, its newest last.)
+    let mut series: BTreeMap<&str, BTreeMap<(&str, &str), Vec<&V>>> = BTreeMap::new();
+    for &r in rows {
+        series
+            .entry(string(r, "profile")?)
+            .or_default()
+            .entry((string(r, "project")?, string(r, "state")?))
+            .or_default()
+            .push(r);
+    }
+    fn recent<'a>(all: &[&'a V]) -> Vec<&'a V> {
+        let last = all.last().unwrap();
+        all.iter()
+            .rev()
+            .filter(|r| {
+                r["workload_version"] == last["workload_version"]
+                    && r["methodology"] == last["methodology"]
+            })
+            .take(RECENT)
+            .copied()
+            .collect()
+    }
+    let times = |rs: &[&V]| -> Vec<f64> {
+        rs.iter()
+            .filter(|r| r["status"] == "success")
+            .filter_map(|r| r["duration_ms"].as_u64())
+            .map(|ms| ms as f64)
+            .collect()
+    };
+    let mid = |mut v: Vec<f64>| -> Option<f64> {
+        v.sort_by(f64::total_cmp);
+        let n = v.len();
+        (n > 0).then(|| {
+            if n % 2 == 0 {
+                (v[n / 2 - 1] + v[n / 2]) / 2.
+            } else {
+                v[n / 2]
+            }
+        })
+    };
+    let base: BTreeMap<(&str, &str), f64> = series
+        .get(BASELINE)
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, all)| Some((*k, mid(times(&recent(all)))?)))
+        .collect();
+    let mut profiles = vec![];
+    for (profile, by) in &series {
+        let Some(spec) = cat.profiles.get(*profile) else {
+            continue;
+        };
+        let (mut logs, mut spreads, mut waits, mut samples, mut failed, mut attempts) =
+            (vec![], vec![], vec![], 0, 0, 0);
+        for (k, all) in by {
+            let rs = recent(all);
+            let t = times(&rs);
+            attempts += rs.len();
+            failed += rs.iter().filter(|r| r["status"] != "success").count();
+            samples += t.len();
+            waits.extend(
+                rs.iter()
+                    .filter_map(|r| r["queue_ms"].as_u64())
+                    .map(|ms| ms as f64),
+            );
+            if t.len() > 1 {
+                let ln: Vec<f64> = t.iter().map(|x| x.ln()).collect();
+                let mean = ln.iter().sum::<f64>() / ln.len() as f64;
+                spreads.push(
+                    (ln.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (ln.len() - 1) as f64)
+                        .sqrt(),
+                );
+            }
+            if let (Some(b), Some(m)) = (base.get(k), mid(t)) {
+                logs.push((b / m).ln())
+            }
+        }
+        let round = |x: f64, places: i32| {
+            let f = 10f64.powi(places);
+            (x * f).round() / f
+        };
+        let arch = if spec.arch == "aarch64" {
+            "arm64"
+        } else {
+            "x64"
+        };
+        profiles.push(json!({
+            "profile": profile, "provider": spec.provider, "label": spec.label, "cores": spec.cores, "ram_gib": spec.ram_gib, "arch": arch,
+            "speed": (!logs.is_empty()).then(|| round((logs.iter().sum::<f64>() / logs.len() as f64).exp(), 3)),
+            "workloads": logs.len(), "spread": mid(spreads).map(|s| round(s, 3)), "samples": samples,
+            "queue_ms": mid(waits).map(|w| w.round() as u64), "failed": failed, "attempts": attempts,
+        }));
+    }
+    let at = rows
+        .iter()
+        .filter_map(|r| r["at"].as_str())
+        .max()
+        .unwrap_or_default();
+    Ok(json!({"schema": 1, "at": at, "baseline": BASELINE, "recent": RECENT, "profiles": profiles}))
+}
 fn summarize(rows: &[&V]) -> Result<V> {
     const ID: &[&str] = &[
         "profile",
@@ -269,7 +378,7 @@ pub fn rebuild(root: &Path, cat: &plan::Catalog, write: bool) -> Result<String> 
     let (before, tail) = contents.split_once(BEGIN).context("Missing start marker")?;
     let (_, after) = tail.split_once(END).context("Missing end marker")?;
     let mut history = BTreeMap::new();
-    for r in rows {
+    for r in &rows {
         let p = string(r, "profile")?;
         ensure!(valid_key(p), "Invalid profile");
         history.entry(p).or_insert_with(Vec::new).push(pick(
@@ -298,6 +407,7 @@ pub fn rebuild(root: &Path, cat: &plan::Catalog, write: bool) -> Result<String> 
         write_json(dest.join(format!("{p}.json")), &V::Array(items))?;
     }
     write_json(root.join("data/latest.json"), &summary)?;
+    write_json(root.join("data/routing.json"), &routing(&rows, cat)?)?;
     fs::write(readme, format!("{before}{BEGIN}\n{output}\n{END}{after}"))?;
     Ok(output)
 }

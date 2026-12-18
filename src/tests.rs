@@ -362,3 +362,19 @@ fn historical_costs_round_trip() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn routing_speeds_against_the_baseline() -> Result<()> {
+    // The archive's routing.json: the baseline at 1, every profile with its speed, wait and failures.
+    let r = read_json("data/routing.json")?;
+    assert_eq!((r["schema"].as_u64(), r["baseline"].as_str()), (Some(1), Some(archive::BASELINE)));
+    let profiles = r["profiles"].as_array().unwrap();
+    let github = profiles.iter().find(|p| p["profile"] == archive::BASELINE).unwrap();
+    assert_eq!(github["speed"], json!(1.0));
+    for p in profiles {
+        assert!(p["speed"].as_f64().is_some_and(|s| s > 0.0), "{p}");
+        assert!(p["attempts"].as_u64() >= p["samples"].as_u64());
+        assert!(["x64", "arm64"].contains(&p["arch"].as_str().unwrap()));
+    }
+    Ok(())
+}

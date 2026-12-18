@@ -118,6 +118,19 @@ The check uses the public size of GitHub's Ubuntu label. A price change is a
 new dated row in SuperCI's files; moving the pin picks it up. This check never
 enables a new provider.
 
+## Routing data
+
+`superci-benchmarks archive` also writes `data/routing.json`, which SuperCI's
+router builds into each release. For each profile it gives:
+- its speed against GitHub's 4-vCPU runner: the geometric mean, over the
+  workloads and cache states both ran, of GitHub's median time over its own;
+- how much its times spread (the median standard deviation of log time);
+- its median wait for a machine;
+- how many of its last 20 comparable attempts failed.
+
+SuperCI uses these only where a CI's own jobs have not yet run on a provider.
+A CI's own runs never come back here.
+
 ## Hardware diagnostics v1
 
 The hardware record format stays at version 1. Rust records carry
