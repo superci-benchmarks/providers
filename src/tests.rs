@@ -394,6 +394,7 @@ fn routing_speeds_against_the_baseline() -> Result<()> {
     for p in profiles {
         // (A profile none of whose runs counted, as one of the wrong size: no speed, said by its failures.)
         assert!(p["speed"].as_f64().is_some_and(|s| s > 0.0) || (p["speed"].is_null() && p["samples"] == 0 && p["failed"].as_u64() > Some(0)), "{p}");
+        assert!(p["profile"] != "superci-modal" || p["failed"] == 0, "Modal's runs at the wrong size are not its failures: {p}");
         assert!(p["cpu_models"].is_array() && (p["threads_per_core"].is_null() || p["threads_per_core"].as_u64() > Some(0)), "{p}");
         assert!(p["attempts"].as_u64() >= p["samples"].as_u64());
         assert!(["x64", "arm64"].contains(&p["arch"].as_str().unwrap()));

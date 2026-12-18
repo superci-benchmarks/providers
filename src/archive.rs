@@ -100,7 +100,8 @@ const RECENT: usize = 20;
 fn routing(rows: &[&V], cat: &plan::Catalog) -> Result<V> {
     // (Each profile's recent attempts, by workload and cache state, its newest last.)
     let mut series: BTreeMap<&str, BTreeMap<(&str, &str), Vec<&V>>> = BTreeMap::new();
-    for &r in rows {
+    // (A run on a machine of another size measured something else than its profile: not its row's, nor a failure.)
+    for &r in rows.iter().filter(|r| r["status"] != "size-mismatch") {
         series
             .entry(string(r, "profile")?)
             .or_default()
