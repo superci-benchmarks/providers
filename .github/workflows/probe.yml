@@ -14,14 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - runloft-ubuntu-24.04
-          - runloft-ubuntu-24.04-4cpu
-          - sengi-basic-2-ubuntu-2404
-          - sengi-basic-4-ubuntu-2404
-          - sengi-premium-2-ubuntu-2404
-          - checklane-2vcpu
-          - checklane-4vcpu
-          - checklane-2vcpu-ubuntu-2404
+          - latchkey-small
+          - latchkey-medium
     steps:
       - name: Machine
         run: |
