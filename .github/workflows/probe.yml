@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - instabox-medium
+          - depot-ubuntu-24.04
+          - depot-ubuntu-24.04-4
     steps:
       - name: Machine
         run: |
