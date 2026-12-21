@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - homemade-nano
-          - homemade-tiny
+          - checklane-2vcpu
+          - starsling-ubuntu-24.04
     steps:
       - name: Machine
         run: |
