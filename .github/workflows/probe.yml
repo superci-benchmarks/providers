@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - latchkey-small
-          - latchkey-medium
+          - instabox-medium
     steps:
       - name: Machine
         run: |
