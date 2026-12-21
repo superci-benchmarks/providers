@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - depot-ubuntu-24.04
-          - depot-ubuntu-24.04-4
+          - homemade-nano
+          - homemade-tiny
     steps:
       - name: Machine
         run: |
