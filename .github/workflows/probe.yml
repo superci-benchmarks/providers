@@ -14,12 +14,20 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - bp-ubuntu-latest-x64-2x
-          - bp-ubuntu-latest-arm64-2x
+          - getmac
     steps:
       - name: Machine
         run: |
           echo "label=${{ matrix.label }} runner=$RUNNER_NAME"
+          if [ "$(uname)" = Darwin ]; then
+            echo "os=macOS $(sw_vers -productVersion) kernel=$(uname -r) arch=$(uname -m)"
+            echo "cpus=$(sysctl -n hw.ncpu) model=$(sysctl -n machdep.cpu.brand_string)"
+            echo "ram_mib=$(( $(sysctl -n hw.memsize) / 1048576 ))"
+            df -h / | tail -1
+            echo "xcode=$(xcodebuild -version 2>/dev/null | head -1) boot=$(sysctl -n kern.boottime | cut -d, -f1)"
+            echo "now=$(date +%s)"
+            exit 0
+          fi
           . /etc/os-release && echo "os=$PRETTY_NAME kernel=$(uname -r) arch=$(uname -m)"
           echo "cpus=$(nproc) model=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)"
           free -m | awk '/Mem:/{print "ram_mib="$2}'
