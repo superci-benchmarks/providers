@@ -1,0 +1,24 @@
+# One short job placed by SuperCI's route job (control plane: workspace SuperCI Benchmarks).
+# The runners order decides the provider; the job prints where it landed.
+name: Route probe
+on:
+  push:
+    branches: [route-probe]
+    paths: [route-probe.txt]
+permissions: {}
+jobs:
+  superci:
+    uses: supercorp-ai/superci/.github/workflows/route.yml@v0
+    with:
+      jobs: |
+        probe: superci
+  probe:
+    needs: superci
+    timeout-minutes: 5
+    runs-on: ${{ fromJSON(needs.superci.outputs.runs-on).probe }}
+    steps:
+      - name: Where it landed
+        run: |
+          echo "label: ${{ fromJSON(needs.superci.outputs.runs-on).probe }}"
+          echo "runner: $RUNNER_NAME ($RUNNER_OS/$RUNNER_ARCH)"
+          uname -a; nproc; (free -m 2>/dev/null || sysctl hw.memsize) | head -2
