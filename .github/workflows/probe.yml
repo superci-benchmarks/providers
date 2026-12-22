@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - compiler-2cpu
+          - bitrise-runner-probe-linux
     steps:
       - name: Machine
         run: |
