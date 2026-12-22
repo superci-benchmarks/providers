@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - fasterci-medium
+          - compiler-2cpu
     steps:
       - name: Machine
         run: |
