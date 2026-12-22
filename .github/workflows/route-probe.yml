@@ -10,7 +10,7 @@ jobs:
   superci:
     uses: supercorp-ai/superci/.github/workflows/route.yml@v0
     with:
-      jobs: ${{ contains(github.event.head_commit.message, 'macOS') && 'mac: superci/os=macos' || 'probe: superci' }}
+      jobs: "${{ contains(github.event.head_commit.message, 'macOS') && 'mac: superci/os=macos' || 'probe: superci' }}"
   probe:
     needs: superci
     if: ${{ !contains(github.event.head_commit.message, 'macOS') }}
