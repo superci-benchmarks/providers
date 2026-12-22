@@ -10,10 +10,10 @@ jobs:
   superci:
     uses: supercorp-ai/superci/.github/workflows/route.yml@v0
     with:
-      jobs: |
-        probe: superci
+      jobs: ${{ contains(github.event.head_commit.message, 'macOS') && 'mac: superci/os=macos' || 'probe: superci' }}
   probe:
     needs: superci
+    if: ${{ !contains(github.event.head_commit.message, 'macOS') }}
     timeout-minutes: 5
     runs-on: ${{ fromJSON(needs.superci.outputs.runs-on).probe }}
     steps:
@@ -21,4 +21,15 @@ jobs:
         run: |
           echo "label: ${{ fromJSON(needs.superci.outputs.runs-on).probe }}"
           echo "runner: $RUNNER_NAME ($RUNNER_OS/$RUNNER_ARCH)"
-          uname -a; nproc; (free -m 2>/dev/null || sysctl hw.memsize) | head -2
+          uname -a; nproc 2>/dev/null || sysctl -n hw.ncpu; (free -m 2>/dev/null || sysctl hw.memsize) | head -2
+  mac:
+    needs: superci
+    if: contains(github.event.head_commit.message, 'macOS')
+    timeout-minutes: 5
+    runs-on: ${{ fromJSON(needs.superci.outputs.runs-on).mac }}
+    steps:
+      - name: Where it landed
+        run: |
+          echo "label: ${{ fromJSON(needs.superci.outputs.runs-on).mac }}"
+          echo "runner: $RUNNER_NAME ($RUNNER_OS/$RUNNER_ARCH)"
+          sw_vers; sysctl -n hw.ncpu hw.memsize; xcodebuild -version 2>/dev/null | head -2
