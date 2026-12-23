@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         label:
-          - bitrise-runner-probe-linux
+          - checklane-2vcpu-ubuntu-2404
     steps:
       - name: Machine
         run: |
