@@ -1,0 +1,15 @@
+name: room
+on: { push: { branches: [room] } }
+permissions: { contents: read }
+jobs:
+  room:
+    name: room ${{ matrix.os }} ${{ matrix.n }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, ubuntu-22.04-arm, ubuntu-24.04-arm, ubuntu-26.04-arm, ubuntu-slim]
+        n: [1, 2, 3]
+    steps:
+      - run: echo "R,room,${{ matrix.os }},$(nproc) CPUs,$(free -m | awk '/Mem/{print $2}') MB,$(df -BG --output=size,avail / | tail -1 | xargs)"
