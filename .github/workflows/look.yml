@@ -8,7 +8,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { p: github-public, on: ubuntu-24.04 }
+          - { p: blacksmith, on: blacksmith-2vcpu-ubuntu-2404 }
+          - { p: groundbox, on: groundbox-2vcpu-ubuntu-2404 }
+          - { p: celesto, on: celesto-standard }
+          - { p: runloft, on: runloft-ubuntu-24.04 }
+          - { p: sengi, on: sengi-basic-2-ubuntu-2404 }
+          - { p: starsling, on: starsling-ubuntu-24.04-2 }
+          - { p: homemade, on: homemade-tiny }
+          - { p: checklane, on: checklane-2vcpu-ubuntu-2404 }
     name: ${{ matrix.p }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 10

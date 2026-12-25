@@ -35,7 +35,7 @@ for u in github=https://github.com/robots.txt api=https://api.github.com/zen npm
 done; wait
 # how fast big files come: at most 8 seconds each
 p mbps_github "$(curl -sL -o /dev/null --max-time 8 -w '%{speed_download}' https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst | awk '{printf "%.0f",$1*8/1e6}')"
-p mbps_cloudflare "$(curl -s -o /dev/null --max-time 6 -w '%{speed_download}' 'https://speed.cloudflare.com/__down?bytes=500000000' | awk '{printf "%.0f",$1*8/1e6}')"
+p mbps_cloudflare "$(curl -s -o /dev/null --max-time 6 -w '%{speed_download}' 'https://speed.cloudflare.com/__down?bytes=90000000' | awk '{printf "%.0f",$1*8/1e6}')"
 # disk: one large file to the disk, then 300 small writes that each wait for it
 a=$(now); dd if=/dev/zero of="$T/big" bs=1M count=1024 conv=fdatasync 2>/dev/null; s=$(since "$a"); p disk_write_mbs "$(awk -v s="$s" 'BEGIN{printf "%.0f",1024/s}')"; rm -f "$T/big"
 a=$(now); dd if=/dev/zero of="$T/sync" bs=4k count=300 oflag=dsync 2>/dev/null; s=$(since "$a"); p fsync_ms "$(awk -v s="$s" 'BEGIN{printf "%.2f",s/300*1000}')"
