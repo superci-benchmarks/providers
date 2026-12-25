@@ -1,0 +1,13 @@
+name: Round 1g
+on: { push: { branches: ["bench-*"] } }
+permissions: { contents: read }
+jobs:
+  blacksmith:
+    uses: ./.github/workflows/place.yml
+    with: { place: blacksmith, label: "blacksmith-2vcpu-ubuntu-2404", round: "1g", jobs: '["cli"]' }
+  starsling:
+    uses: ./.github/workflows/place.yml
+    with: { place: starsling, label: "starsling-ubuntu-24.04-2", round: "1g", jobs: '["cli"]' }
+  checklane:
+    uses: ./.github/workflows/place.yml
+    with: { place: checklane, label: "checklane-2vcpu-ubuntu-2404", round: "1g", jobs: '["cli"]' }
