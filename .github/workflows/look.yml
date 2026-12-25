@@ -1,40 +1,14 @@
 name: One look
-# One look at each machine: what it is, how fast its parts are, what is on it, and one of React's own test jobs. Once.
-on: { push: { branches: [look] } }
+on: { push: { branches: [cores] } }
 permissions: { contents: read }
 jobs:
-  look:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { p: blacksmith, on: blacksmith-2vcpu-ubuntu-2404 }
-          - { p: groundbox, on: groundbox-2vcpu-ubuntu-2404 }
-          - { p: celesto, on: celesto-standard }
-          - { p: runloft, on: runloft-ubuntu-24.04 }
-          - { p: sengi, on: sengi-basic-2-ubuntu-2404 }
-          - { p: starsling, on: starsling-ubuntu-24.04-2 }
-          - { p: homemade, on: homemade-tiny }
-          - { p: checklane, on: checklane-2vcpu-ubuntu-2404 }
-    name: ${{ matrix.p }}
+  cores:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-24.04-arm] } }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Look
-        run: bash look.sh
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Processor
-        run: node cpu.js
-      - uses: actions/checkout@v4
-        with: { repository: facebook/react, ref: v19.3.1, path: react }
-      - name: React
-        working-directory: react
-        run: |
-          now() { date +%s.%N; }; since() { awk -v a="$1" -v b="$(now)" 'BEGIN{printf "%.1f", b-a}'; }
-          command -v yarn >/dev/null || npm install -g yarn@1.22.22 >/dev/null
-          a=$(now); yarn install --frozen-lockfile > /tmp/install.log 2>&1; echo "LOOK react_install=$? $(since "$a")"
-          a=$(now); yarn test -r=stable --env=development --ci --shard=1/5 > /tmp/test.log 2>&1; echo "LOOK react_test=$? $(since "$a")"
-          sed 's/\x1b\[[0-9;]*m//g' /tmp/test.log | grep -E '^Tests:' | sed 's/^/LOOK react_count=/'
-          echo "LOOK end=$(now)"
+      - run: node cores.js; lscpu | grep -E 'Model name|Thread|Core'; for i in 1 2; do taskset -c 0,1 node cores.js | sed 's/LOOK /LOOK siblings_/'; taskset -c 0,2 node cores.js | sed 's/LOOK /LOOK apart_/'; done
+      - run: bash more.sh
