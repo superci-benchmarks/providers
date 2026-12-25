@@ -1,0 +1,20 @@
+name: memline
+on: { push: { branches: [memline] } }
+permissions: {}
+jobs:
+  memline:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 5
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    steps:
+      - name: idle
+        run: free -m; nproc
+      - name: the line, a job that takes 1500 MB for 6 s
+        run: |
+          free -ms1 >/tmp/m & node -e 'const a=[];for(let i=0;i<150;i++)a.push(Buffer.alloc(1e7,1));setTimeout(()=>console.log(a.length),6000)'; sort -nk3 /tmp/m | tail -1
+      - name: the line when the tests fail
+        continue-on-error: true
+        run: |
+          free -ms1 >/tmp/m2 & false; sort -nk3 /tmp/m2 | tail -1
+      - name: after it
+        run: ps aux | grep -c '[f]ree -ms1' || true
