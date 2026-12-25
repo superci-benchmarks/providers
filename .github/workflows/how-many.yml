@@ -1,0 +1,11 @@
+name: how-many
+on: { push: { branches: [how-many] } }
+permissions: { contents: read }
+jobs:
+  how-many:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash how-many.sh
