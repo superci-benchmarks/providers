@@ -1,0 +1,67 @@
+# GitHub's own cache example for monorepos (path: '**/node_modules'), tried at one project: how long does it take to pack, and does it come back?
+# The same folders by their names stand beside it. go.sh puts the projects and rounds in and pushes this to a branch cache-line-*.
+name: the cache line
+on:
+  push: { branches: ["cache-line-*"] }
+permissions:
+  contents: read
+  actions: write      # each job takes its two caches away again
+jobs:
+  one:
+    name: ${{ matrix.name }} ${{ matrix.round }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        round: [1]
+        name: ["ember-simple-auth", "AnswerOverflow", "unit", "react-map-components-maplibre", "gardens-v2"]
+        include:
+          - {"name": "ember-simple-auth", "repo": "mainmatter/ember-simple-auth", "commit": "9683888ea12985729182834b8ee9c18cd9c51e85", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "AnswerOverflow", "repo": "AnswerOverflow/AnswerOverflow", "commit": "9ccdee974173333b4f3ad349f47fd7d1cc18c7d6", "node": "24", "install": "npm install -g bun@1.3.3 && bun install --frozen-lockfile --ignore-scripts"}
+          - {"name": "unit", "repo": "suites-dev/unit", "commit": "50e062596283043cab8af97ea35acc1bfda9ef59", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "react-map-components-maplibre", "repo": "mapcomponents/react-map-components-maplibre", "commit": "e6643f1d96a45656d9816acbc63f99840efb49cf", "node": "24", "install": "npm install -g --force pnpm@12.21.0 && pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "gardens-v2", "repo": "1Hive/gardens-v2", "commit": "c41dc7410f5e263fd63c0777193bdf340f811636", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0", ONE: "example-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}", TWO: "by-name-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}" }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: "${{ matrix.repo }}", ref: "${{ matrix.commit }}" }
+      - uses: actions/setup-node@v6
+        with: { node-version: "${{ matrix.node }}", package-manager-cache: false }
+      - name: install
+        run: corepack enable && ${{ matrix.install }}
+      - name: the folders by name
+        id: was
+        shell: python
+        run: |
+          import collections, os, subprocess
+          tops = [l[2:] for l in subprocess.run(['find', '.', '-name', 'node_modules', '-prune'], capture_output=True, text=True).stdout.split('\n') if l]
+          up = lambda p: os.path.dirname(os.path.dirname(p)); many = collections.Counter(up(p) for p in tops if '/' in p)
+          names = sorted({(up(p) + '/' if up(p) else '') + '*/node_modules' if '/' in p and many[up(p)] > 2 else p for p in tops}, key=lambda n: (n.count('/'), n))
+          files = subprocess.run("find . -path '*/node_modules/*' | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
+          open(os.environ['GITHUB_OUTPUT'], 'a').write(f'files={files}\nnames<<END\n' + '\n'.join(names) + '\nEND\n')
+          print('NAMES', len(tops), 'folders:', ' '.join(names))
+      - name: pack as in the example
+        id: packed
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        timeout-minutes: 20
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - name: pack by name
+        uses: actions/cache/save@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - run: find . -name node_modules -prune -exec rm -rf {} +
+      - name: unpack as in the example
+        id: one
+        uses: actions/cache/restore@v6
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - run: echo "LINE example packed=${{ steps.packed.outcome }} hit=${{ steps.one.outputs.cache-hit }} files=$(find . -path '*/node_modules/*' | wc -l) of=${{ steps.was.outputs.files }}"; find . -name node_modules -prune -exec rm -rf {} +
+      - name: unpack by name
+        id: two
+        uses: actions/cache/restore@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - run: echo "LINE by-name packed=success hit=${{ steps.two.outputs.cache-hit }} files=$(find . -path '*/node_modules/*' | wc -l) of=${{ steps.was.outputs.files }}"
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: for k in "$ONE" "$TWO"; do gh cache delete "$k" || true; done
