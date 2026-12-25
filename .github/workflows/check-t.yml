@@ -1,0 +1,134 @@
+# Runs one integration suite of traefik/traefik with its Tempo settings as they are and with small changes to them.
+# Build and test steps follow the project's own test-integration.yaml.
+name: Tracing suite
+on:
+  push:
+    branches: [check-t]
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: 0
+  CODE: b66bd2d9997f3e101644213552880acd6442bf78
+
+jobs:
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6.0.1
+        with:
+          repository: traefik/traefik
+          ref: ${{ env.CODE }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6.4.0
+        with:
+          go-version-file: '.go-version'
+          check-latest: true
+          cache: false
+
+      - name: Avoid generating webui
+        run: |
+          touch webui/static/index.html
+
+      - name: Build binary
+        run: make binary-linux-amd64
+
+      - name: Pre-compile integration test binaries
+        run: go test -c -o /dev/null ./integration
+
+      # The project hands these two folders on through the Actions cache. Here they go through an artifact.
+      - name: Pack the binary and Go's two folders
+        run: |
+          mkdir built
+          cp dist/linux/amd64/traefik built/
+          tar -C "$HOME" --use-compress-program 'zstd -T0' -cf built/go.tar.zst go/pkg/mod .cache/go-build
+          ls -l built
+
+      - name: Hand them on
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: built
+          path: built
+          retention-days: 1
+          compression-level: 0
+
+  suite:
+    name: suite (${{ matrix.tempo }}, ${{ matrix.times }} times, ${{ matrix.run }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tempo: as-is, times: 1, run: 1 }
+          - { tempo: start-stop, times: 4, run: 1 }
+          - { tempo: start-stop, times: 4, run: 2 }
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6.0.1
+        with:
+          repository: traefik/traefik
+          ref: ${{ env.CODE }}
+          persist-credentials: false
+
+      - name: Check out the changes
+        uses: actions/checkout@v6.0.1
+        with:
+          path: changes
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v6.4.0
+        with:
+          go-version-file: '.go-version'
+          check-latest: true
+          cache: false
+
+      - name: Fetch the binary and Go's two folders
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: built
+          path: built
+
+      - name: Put them in place
+        run: |
+          install -D -m 755 built/traefik dist/linux/amd64/traefik
+          tar -C "$HOME" --use-compress-program unzstd -xf built/go.tar.zst
+          rm -r built
+
+      - name: Install gotestsum
+        run: go install gotest.tools/gotestsum@latest
+
+      - name: Change Tempo's settings
+        if: matrix.tempo != 'as-is'
+        run: |
+          git apply --verbose "changes/${{ matrix.tempo }}.diff"
+          git diff
+
+      - name: Have the collector log more than errors
+        run: git apply --verbose changes/collector.diff
+
+      - name: Machine
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          free -h | sed -n 2p
+          echo "$ImageOS $ImageVersion"
+          docker version --format 'Docker {{.Server.Version}}'
+
+      - name: Run the tracing suite
+        run: |
+          bash changes/watch.sh "$RUNNER_TEMP/seen" > /dev/null 2>&1 &
+          TESTS=$(echo "^(?:TestTracingSuite)$" | sed 's/\$/\$\$/g')
+          gotestsum --jsonfile "$RUNNER_TEMP/suite.json" --junitfile shard-0-results.xml --packages ./integration -- -test.timeout=20m -test.count=${{ matrix.times }} -v -run "${TESTS}"
+
+      - name: Results, and what the collector logged
+        if: always()
+        run: python3 -I changes/again.py "$RUNNER_TEMP/suite.json" "$RUNNER_TEMP/seen"

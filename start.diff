@@ -1,0 +1,11 @@
+diff --git a/integration/fixtures/tracing/tempo.yaml b/integration/fixtures/tracing/tempo.yaml
+--- a/integration/fixtures/tracing/tempo.yaml
++++ b/integration/fixtures/tracing/tempo.yaml
+@@ -22,6 +22,7 @@ ingester:
+         store: inmemory
+       replication_factor: 1
+     final_sleep: 0s
++    min_ready_duration: 0s
+   trace_idle_period: 1s
+   max_block_duration: 1m
+   complete_block_timeout: 5s

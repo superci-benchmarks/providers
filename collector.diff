@@ -1,0 +1,12 @@
+diff --git a/integration/fixtures/tracing/otel-collector-config.yaml b/integration/fixtures/tracing/otel-collector-config.yaml
+--- a/integration/fixtures/tracing/otel-collector-config.yaml
++++ b/integration/fixtures/tracing/otel-collector-config.yaml
+@@ -12,7 +12,7 @@ exporters:
+ service:
+   telemetry:
+     logs:
+-      level: "error"
++      level: "info"
+   extensions: [ health_check ]
+   pipelines:
+     traces:
