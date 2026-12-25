@@ -1,0 +1,20 @@
+name: One round of installs
+description: The project's own install with nothing kept, with the downloads kept, with node_modules kept instead, and Bun's. In turns, on this machine, and what is kept comes back through GitHub's own cache.
+inputs:
+  project: { required: true, description: a name in projects.json }
+  round: { required: true, description: 1 to 3 }
+  store: { required: true, description: where the package manager keeps its downloads }
+  modules: { required: true, description: "the node_modules folders, each by its name" }
+runs:
+  using: composite
+  steps:
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=clear; python3 swap.py ${{ inputs.project }} --install=own --round=${{ inputs.round }}' }
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=clear' }
+    - uses: actions/cache/restore@v5
+      with: { path: '${{ inputs.store }}', key: 'swap-store-${{ inputs.project }}-${{ github.run_id }}' }
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=downloads --round=${{ inputs.round }}' }
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=clear' }
+    - uses: actions/cache/restore@v5
+      with: { path: '${{ inputs.modules }}', key: 'swap-modules-${{ inputs.project }}-${{ github.run_id }}' }
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=modules --round=${{ inputs.round }}' }
+    - { shell: bash, run: 'python3 swap.py ${{ inputs.project }} --install=clear; python3 swap.py ${{ inputs.project }} --install=bun --round=${{ inputs.round }}' }

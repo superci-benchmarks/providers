@@ -1,0 +1,134 @@
+{
+ "read": "2026-12-25",
+ "tools": {
+  "typescript": "7.1.2",
+  "tsrs": "7.1.0",
+  "oxlint": "1.99.0",
+  "oxlint-tsgolint": "7.1.2000",
+  "oxfmt": "0.84.0",
+  "@oxlint/migrate": "1.99.0",
+  "@biomejs/biome": "2.6.12",
+  "bun": "1.5.0"
+ },
+ "projects": {
+  "excalidraw": {
+   "repo": "excalidraw/excalidraw",
+   "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+   "types": "node_modules/.bin/tsc -p tsconfig.json --noEmit",
+   "ts7_fix": "sed -i.bak '/\"baseUrl\"/d' tsconfig.json && rm tsconfig.json.bak && echo 'changed by hand: \"baseUrl\" taken out of tsconfig.json'",
+   "lint": "node_modules/.bin/eslint --max-warnings=0 --ext .js,.ts,.tsx .",
+   "eslint": 0,
+   "format": "node_modules/.bin/prettier '**/*.{css,scss,json,md,html,yml}' --ignore-path=.eslintignore --check",
+   "format_paths": "'**/*.{css,scss,json,md,html,yml}'",
+   "test": "node_modules/.bin/vitest run",
+   "runner": "vitest"
+  },
+  "vue": {
+   "repo": "vuejs/core",
+   "commit": "20e2eef27b04b2a2195c8cadffd3f7b00631512d",
+   "types": "rm -rf temp && node_modules/.bin/tsc --incremental --noEmit",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --check .",
+   "test": "node_modules/.bin/vitest run --project 'unit*'",
+   "runner": "vitest"
+  },
+  "react-hook-form": {
+   "repo": "react-hook-form/react-hook-form",
+   "commit": "39e152e350737a14fdbe436d57e648b692ac10f6",
+   "types": "node_modules/.bin/tsc --noEmit",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --check .",
+   "test": "node_modules/.bin/jest --config ./scripts/jest/jest.config.js",
+   "runner": "jest"
+  },
+  "zustand": {
+   "repo": "pmndrs/zustand",
+   "commit": "6fd8b3920fcfeab8d3b977db40e548ff66e5264b",
+   "types": "node_modules/.bin/tsc --noEmit",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier . --check",
+   "test": "node_modules/.bin/vitest run",
+   "runner": "vitest"
+  },
+  "jotai": {
+   "repo": "pmndrs/jotai",
+   "commit": "b09f71ed1a9cb05e89bd5e51e2b62ff354036f6f",
+   "types": "node_modules/.bin/tsc --noEmit",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier . --check",
+   "test": "node_modules/.bin/vitest run",
+   "runner": "vitest"
+  },
+  "recharts": {
+   "repo": "recharts/recharts",
+   "commit": "4fcb59c8d366b975044a12ccdba2188d3cae1c00",
+   "types": "node_modules/.bin/tsc --noEmit -p test/tsconfig.json",
+   "tsconfig": "test/tsconfig.json",
+   "lint": "node_modules/.bin/eslint src test storybook",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier . '!eslint-suppressions.json' --check",
+   "format_paths": ". '!eslint-suppressions.json'",
+   "test": "node_modules/.bin/vitest run --config vitest.config.mts --project 'unit:lib'",
+   "runner": "vitest",
+   "lint_paths": "src test storybook"
+  },
+  "apollo-client": {
+   "repo": "apollographql/apollo-client",
+   "commit": "20ccba6ee6c26d27f8b55257bb3216690d3ce5d3",
+   "prepare": [
+    "npx patch-package"
+   ],
+   "format": "node_modules/.bin/prettier --check .",
+   "eslint": 0,
+   "test": "node --expose-gc --experimental-import-meta-resolve --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config ./config/jest.config.ts --selectProjects 'ReactDOM 19'",
+   "runner": "jest"
+  },
+  "prettier": {
+   "repo": "prettier/prettier",
+   "commit": "7daf52eaa21350924c6ad5a72c614cc887edd34e",
+   "types": "node_modules/.bin/tsc -p tsconfig.json --noEmit",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier . --check"
+  },
+  "graphql-js": {
+   "repo": "graphql/graphql-js",
+   "commit": "8a3febf159540033a2d68fc5addfd3de20ad998b",
+   "types": "node_modules/.bin/tsc -p tsconfig.json --noEmit",
+   "lint": "node_modules/.bin/eslint --max-warnings 0 .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --check ."
+  },
+  "mermaid": {
+   "repo": "mermaid-js/mermaid",
+   "commit": "ef22d26f0e006097633e95145c004f625708b6da",
+   "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --quiet .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --check ."
+  },
+  "react-router": {
+   "repo": "remix-run/react-router",
+   "commit": "be57755bccfb62233f3dbf456317a30ceadbe2b0",
+   "lint": "node_modules/.bin/eslint .",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --ignore-path .prettierignore --check .",
+   "test": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js",
+   "runner": "jest",
+   "prepare": [
+    "pnpm build"
+   ]
+  },
+  "mui": {
+   "repo": "mui/material-ui",
+   "commit": "41c2e3b51515f294832352295505549336ad2cd7",
+   "lint": "node_modules/.bin/eslint . --report-unused-disable-directives --max-warnings 0",
+   "eslint": 9,
+   "format": "node_modules/.bin/prettier --check . --ignore-path .lintignore",
+   "ignore": ".lintignore"
+  }
+ }
+}

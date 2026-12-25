@@ -1,0 +1,37 @@
+# Every CI speed-up, one at a time, at twelve projects. Started by a push to a branch swap-*.
+# The numbers of the post are from the private repository: ubuntu-latest is 2 CPUs there, as most people have it.
+# The same in a public repository (4 CPUs, free) is the copy anyone can open.
+name: Speed-ups
+on:
+  push: { branches: ["swap-*"] }
+permissions:
+  contents: read
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        project: [excalidraw, vue, react-hook-form, zustand, jotai, recharts, apollo-client, prettier, graphql-js, mermaid, react-router, mui]
+    name: ${{ matrix.project }}
+    env: { DRY: "1", ROUNDS: "1" }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - run: python3 swap.py ${{ matrix.project }} --rounds=$ROUNDS --plant
+      # The installs, three rounds. Each way starts with nothing, and what it keeps comes back through GitHub's own cache.
+      - id: kept
+        run: python3 swap.py ${{ matrix.project }} --install=fill
+      - uses: actions/cache/save@v5
+        with: { path: "${{ steps.kept.outputs.store }}", key: "swap-store-${{ matrix.project }}-${{ github.run_id }}" }
+      - uses: actions/cache/save@v5
+        with: { path: "${{ steps.kept.outputs.modules }}", key: "swap-modules-${{ matrix.project }}-${{ github.run_id }}" }
+      - uses: ./.github/actions/round
+        with: { project: "${{ matrix.project }}", round: 1, store: "${{ steps.kept.outputs.store }}", modules: "${{ steps.kept.outputs.modules }}" }
+      - uses: ./.github/actions/round
+        with: { project: "${{ matrix.project }}", round: 2, store: "${{ steps.kept.outputs.store }}", modules: "${{ steps.kept.outputs.modules }}" }
+      - uses: ./.github/actions/round
+        with: { project: "${{ matrix.project }}", round: 3, store: "${{ steps.kept.outputs.store }}", modules: "${{ steps.kept.outputs.modules }}" }
