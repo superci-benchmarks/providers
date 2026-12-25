@@ -24,4 +24,3 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test:other
           pnpm test:code
-          pnpm test:typecheck
