@@ -1,0 +1,36 @@
+name: one place
+# All the jobs at one place, a few at a time. Called once for each place.
+on:
+  workflow_call:
+    inputs:
+      place: { type: string, required: true }
+      label: { type: string, required: true }
+      round: { type: string, required: true }
+      jobs: { type: string, default: '["nothing","react","excalidraw","cli","ripgrep","django","hugo"]' }
+      at-once: { type: number, default: 3 }
+permissions: { contents: read }
+jobs:
+  do:
+    name: ${{ matrix.job }}
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.at-once }}
+      matrix: { job: "${{ fromJSON(inputs.jobs) }}" }
+    env: { PLACE: "${{ inputs.place }}", ROUND: "${{ inputs.round }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.job == 'react' || matrix.job == 'excalidraw'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: matrix.job == 'cli'
+        uses: actions/setup-go@v5
+        with: { go-version: "1.26", cache: false }
+      - if: matrix.job == 'django'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: bash bench.sh ${{ matrix.job }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "clock-${{ inputs.place }}-${{ inputs.round }}-${{ matrix.job }}", path: clock.csv, retention-days: 30 }

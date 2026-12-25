@@ -1,0 +1,28 @@
+name: Round 1
+on: { push: { branches: ["bench-*"] } }
+permissions: { contents: read }
+jobs:
+  blacksmith:
+    uses: ./.github/workflows/place.yml
+    with: { place: blacksmith, label: "blacksmith-2vcpu-ubuntu-2404", round: "1" }
+  groundbox:
+    uses: ./.github/workflows/place.yml
+    with: { place: groundbox, label: "groundbox-2vcpu-ubuntu-2404", round: "1" }
+  celesto:
+    uses: ./.github/workflows/place.yml
+    with: { place: celesto, label: "celesto-standard", round: "1" }
+  runloft:
+    uses: ./.github/workflows/place.yml
+    with: { place: runloft, label: "runloft-ubuntu-24.04", round: "1" }
+  sengi:
+    uses: ./.github/workflows/place.yml
+    with: { place: sengi, label: "sengi-basic-2-ubuntu-2404", round: "1" }
+  starsling:
+    uses: ./.github/workflows/place.yml
+    with: { place: starsling, label: "starsling-ubuntu-24.04-2", round: "1" }
+  checklane:
+    uses: ./.github/workflows/place.yml
+    with: { place: checklane, label: "checklane-2vcpu-ubuntu-2404", round: "1" }
+  homemade:
+    uses: ./.github/workflows/place.yml
+    with: { place: homemade, label: "homemade-tiny", round: "1", at-once: 1, jobs: '["nothing","react"]' }
