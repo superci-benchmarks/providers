@@ -1,0 +1,11 @@
+# The reusable workflow of out-of-time.yml: tests that run over the job's time limit
+name: called
+on: workflow_call
+permissions: {}
+jobs:
+  inner:
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - name: tests
+        run: sleep 300

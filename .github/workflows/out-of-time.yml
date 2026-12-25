@@ -1,0 +1,261 @@
+# What does the next GitHub Actions job do when the tests ran out of time?
+#
+# Five first jobs, each going wrong in its own way, and six jobs after each of them:
+#   alert   "tell the team"          should run
+#   deploy  "ship it"                should not run
+#   check   "the required check"     should end red
+# "usual" is what most workflows have, "works" is the line that also knows a job that ran out of time.
+# A job's name says which first job it follows: job-limit--alert-usual.
+#
+# GitHub calls a job over its own timeout-minutes "cancelled", not "failed". A step over its own timeout-minutes is "failed".
+# So the shortest cure is a shorter limit on the test step itself: see the jobs that start with step-limit.
+#
+# Read a run: gh api --paginate "repos/superci-benchmarks/providers/actions/runs/RUN/jobs?per_page=100" --jq '.jobs[] | [.name, .conclusion] | @tsv'
+name: out of time
+on: { push: { branches: [out-of-time] } }
+permissions: {}
+jobs:
+  # the first jobs
+  failed:
+    runs-on: ubuntu-slim
+    steps:
+      - name: tests
+        run: exit 1
+      - name: save the logs, if failure()
+        if: failure()
+        run: echo saved
+  job-limit:
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - name: tests
+        run: sleep 300
+      - name: save the logs, if failure()
+        if: failure()
+        run: echo saved
+  matrix-part:
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    strategy: { fail-fast: false, matrix: { seconds: [1, 300] } }
+    steps:
+      - name: tests
+        run: sleep ${{ matrix.seconds }}
+  called:
+    uses: ./.github/workflows/called.yml
+  step-limit:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: tests
+        timeout-minutes: 1
+        run: sleep 300
+      - name: save the logs, if failure()
+        if: failure()
+        run: echo saved
+
+  # the jobs after them
+  # the tests failed
+  failed--alert-usual:
+    needs: [failed]
+    if: ${{ failure() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  failed--alert-works:
+    needs: [failed]
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  failed--deploy-usual:
+    needs: [failed]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  failed--deploy-works:
+    needs: [failed]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  failed--check-usual:
+    needs: [failed]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure')
+        run: exit 1
+      - run: echo green
+  failed--check-works:
+    needs: [failed]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo green
+  # the tests ran over the job's timeout-minutes
+  job-limit--alert-usual:
+    needs: [job-limit]
+    if: ${{ failure() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  job-limit--alert-works:
+    needs: [job-limit]
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  job-limit--deploy-usual:
+    needs: [job-limit]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  job-limit--deploy-works:
+    needs: [job-limit]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  job-limit--check-usual:
+    needs: [job-limit]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure')
+        run: exit 1
+      - run: echo green
+  job-limit--check-works:
+    needs: [job-limit]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo green
+  # one part of a matrix ran over the job's timeout-minutes
+  matrix-part--alert-usual:
+    needs: [matrix-part]
+    if: ${{ failure() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  matrix-part--alert-works:
+    needs: [matrix-part]
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  matrix-part--deploy-usual:
+    needs: [matrix-part]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  matrix-part--deploy-works:
+    needs: [matrix-part]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  matrix-part--check-usual:
+    needs: [matrix-part]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure')
+        run: exit 1
+      - run: echo green
+  matrix-part--check-works:
+    needs: [matrix-part]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo green
+  # the tests ran over the job's timeout-minutes, inside a reusable workflow
+  called--alert-usual:
+    needs: [called]
+    if: ${{ failure() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  called--alert-works:
+    needs: [called]
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  called--deploy-usual:
+    needs: [called]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  called--deploy-works:
+    needs: [called]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  called--check-usual:
+    needs: [called]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure')
+        run: exit 1
+      - run: echo green
+  called--check-works:
+    needs: [called]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo green
+  # the test step ran over its own timeout-minutes
+  step-limit--alert-usual:
+    needs: [step-limit]
+    if: ${{ failure() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  step-limit--alert-works:
+    needs: [step-limit]
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  step-limit--deploy-usual:
+    needs: [step-limit]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  step-limit--deploy-works:
+    needs: [step-limit]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo it ran
+  step-limit--check-usual:
+    needs: [step-limit]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure')
+        run: exit 1
+      - run: echo green
+  step-limit--check-works:
+    needs: [step-limit]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo green
