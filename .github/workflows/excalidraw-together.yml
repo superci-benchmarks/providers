@@ -1,0 +1,65 @@
+name: excalidraw together
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v6
+        id: kept
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            excalidraw-app/node_modules
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: 'sed -i ''/"baseUrl"/d'' tsconfig.json'
+      - uses: actions/cache@v6
+        with: { path: ~/.kept, key: "checks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}", restore-keys: "checks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-" }
+      - run: mkdir -p ~/.kept
+      - parallel:
+          - name: types
+            run: 'bun check --no-script -p tsconfig.json --no-pretty'
+          - name: lint
+            run: 'node_modules/.bin/eslint --max-warnings=0 --ext .js,.ts,.tsx . --cache --cache-location ~/.kept/lint/ --cache-strategy content'
+          - name: format
+            run: 'node_modules/.bin/prettier ''**/*.{css,scss,json,md,html,yml}'' --ignore-path=.eslintignore --check'
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v6
+        id: kept
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            excalidraw-app/node_modules
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: test
+        run: 'node_modules/.bin/vitest run --shard=${{ matrix.n }}/3'

@@ -1,0 +1,61 @@
+name: excalidraw jobs
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: types
+        run: 'node_modules/.bin/tsc -p tsconfig.json --noEmit'
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: lint
+        run: 'node_modules/.bin/eslint --max-warnings=0 --ext .js,.ts,.tsx .'
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: format
+        run: 'node_modules/.bin/prettier ''**/*.{css,scss,json,md,html,yml}'' --ignore-path=.eslintignore --check'
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: test
+        run: 'node_modules/.bin/vitest run'
