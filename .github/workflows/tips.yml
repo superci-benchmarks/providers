@@ -1,0 +1,27 @@
+# Every Dockerfile tip, one at a time. Free: a public repository on GitHub's own machines.
+# Started by a push to a branch tips-*, by go.sh.
+name: Dockerfile tips
+on:
+  push: { branches: ["tips-*"] }
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs: { tips: "${{ steps.l.outputs.tips }}" }
+    steps:
+      - uses: actions/checkout@v6
+      - { id: l, run: 'echo "tips=[{\"app\": \"next\", \"tip\": \"together\"}, {\"app\": \"fastapi\", \"tip\": \"together-alpine\"}, {\"app\": \"fastapi\", \"tip\": \"together\"}, {\"app\": \"go\", \"tip\": \"together\"}]" >> "$GITHUB_OUTPUT"' }
+  tip:
+    needs: list
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: { include: "${{ fromJSON(needs.list.outputs.tips) }}" }
+    name: ${{ matrix.app }} ${{ matrix.tip }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 tips.py ${{ matrix.app }} ${{ matrix.tip }} --dry
