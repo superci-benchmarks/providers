@@ -1,0 +1,13 @@
+name: clock
+# When does GitHub really start a scheduled workflow? Removed again after a day.
+on:
+  schedule:
+    - cron: '0 * * * *'
+    - cron: '17 * * * *'
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - run: echo "asked for '${{ github.event.schedule }}', now $(date -u +%H:%M:%S)"
