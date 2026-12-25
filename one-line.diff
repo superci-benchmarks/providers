@@ -1,0 +1,59 @@
+diff --git a/tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php b/tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php
+index 04bdaf1..d095fc9 100644
+--- a/tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php
++++ b/tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php
+@@ -6,8 +6,10 @@
+ use Illuminate\Support\Facades\Route;
+ use Illuminate\Support\Str;
+ use Orchestra\Testbench\TestCase;
++use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+ 
++#[RequiresOperatingSystem('Linux|Darwin')]
+ #[RequiresPhpExtension('pdo_mysql')]
+ final class ApiAuthenticationWithEloquentTest extends TestCase
+ {
+diff --git a/tests/Integration/Cache/MemcachedCacheLockTest.php b/tests/Integration/Cache/MemcachedCacheLockTest.php
+index db409fd..a4fc68e 100644
+--- a/tests/Integration/Cache/MemcachedCacheLockTest.php
++++ b/tests/Integration/Cache/MemcachedCacheLockTest.php
+@@ -4,8 +4,10 @@
+ 
+ use Illuminate\Contracts\Cache\LockTimeoutException;
+ use Illuminate\Support\Facades\Cache;
++use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+ 
++#[RequiresOperatingSystem('Linux|Darwin')]
+ #[RequiresPhpExtension('memcached')]
+ final class MemcachedCacheLockTest extends MemcachedIntegrationTestCase
+ {
+diff --git a/tests/Integration/Cache/MemcachedTaggedCacheTest.php b/tests/Integration/Cache/MemcachedTaggedCacheTest.php
+index 33ff1c9..c7361e9 100644
+--- a/tests/Integration/Cache/MemcachedTaggedCacheTest.php
++++ b/tests/Integration/Cache/MemcachedTaggedCacheTest.php
+@@ -3,8 +3,10 @@
+ namespace Illuminate\Tests\Integration\Cache;
+ 
+ use Illuminate\Support\Facades\Cache;
++use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+ 
++#[RequiresOperatingSystem('Linux|Darwin')]
+ #[RequiresPhpExtension('memcached')]
+ final class MemcachedTaggedCacheTest extends MemcachedIntegrationTestCase
+ {
+diff --git a/tests/Integration/Cache/RedisCacheFunnelTest.php b/tests/Integration/Cache/RedisCacheFunnelTest.php
+index 308e86c..0460470 100644
+--- a/tests/Integration/Cache/RedisCacheFunnelTest.php
++++ b/tests/Integration/Cache/RedisCacheFunnelTest.php
+@@ -5,7 +5,9 @@
+ use Illuminate\Contracts\Cache\Repository;
+ use Illuminate\Foundation\Testing\Concerns\InteractsWithRedis;
+ use Illuminate\Support\Facades\Cache;
++use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+ 
++#[RequiresOperatingSystem('Linux|Darwin')]
+ final class RedisCacheFunnelTest extends CacheFunnelTestCase
+ {
+     use InteractsWithRedis;

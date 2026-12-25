@@ -1,0 +1,147 @@
+# laravel/framework at one commit, its Windows tests run with the project's own steps, three ways:
+#   as-it-is   nothing changed
+#   one-line   one-line.diff: four test classes that need a server name the systems they run on
+#   ask-once   ask-once.diff: the Memcached and Redis tests remember that no server answered
+# After the tests, the classes concerned run once more by themselves, with the time of every test.
+name: Windows tests at one commit
+
+on: { push: { branches: [check-l] } }
+
+permissions:
+  contents: read
+
+env:
+  PHP_SHARED_EXTENSIONS: dom, curl, libxml, mbstring, zip, pdo,  sqlite, pdo_sqlite, gd, imagick, redis, memcached, gmp, igbinary, msgpack, :php-psr
+  PHP_LINUX_EXTENSIONS: pcntl
+  PHP_WINDOWS_EXTENSIONS: pdo_mysql, fileinfo, ftp, intl
+
+jobs:
+  windows:
+    name: Windows, ${{ matrix.change }}, ${{ matrix.run }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+        change: [as-it-is, one-line, ask-once]
+    steps:
+      - name: Set git to use LF
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/framework
+          ref: 140cabc12ca4dacf61c87e63390694dafa89ff8f
+          persist-credentials: false
+
+      - name: Checkout the two changes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: changes
+          persist-credentials: false
+
+      - name: Apply the change
+        shell: bash
+        run: |
+          if [ "${{ matrix.change }}" != as-it-is ]; then git apply "changes/${{ matrix.change }}.diff"; fi
+          git log -1 --format='%H'; git diff --stat
+
+      - name: Setup PHP project
+        uses: ./.github/actions/setup-php-project
+        with:
+          php-version: 8.4
+          extensions: ${{ env.PHP_SHARED_EXTENSIONS }}, ${{ env.PHP_WINDOWS_EXTENSIONS }}
+          composer-command: composer update --prefer-lowest --prefer-dist --no-interaction --no-progress --with="phpunit/phpunit:~13.0.3"
+
+      - name: Execute tests
+        run: vendor/bin/phpunit --no-coverage
+        env:
+          AWS_ACCESS_KEY_ID: random_key
+          AWS_SECRET_ACCESS_KEY: random_secret
+
+      - name: Time of every test in those classes
+        if: always()
+        shell: bash
+        run: |
+          vendor/bin/phpunit --no-coverage --no-output --log-events-verbose-text cache.txt tests/Integration/Cache || true
+          vendor/bin/phpunit --no-coverage --no-output --log-events-verbose-text auth.txt tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php || true
+          grep -hE 'Test (Preparation Started|Skipped|Finished|Suite Finished)|Test Runner Finished' cache.txt auth.txt
+
+      - name: Time until a port where nothing listens says no
+        if: always()
+        shell: bash
+        run: |
+          php -r 'foreach ([11211 => "Memcached", 6379 => "Redis", 3306 => "MySQL"] as $port => $name) { $t = microtime(true); $c = @fsockopen("127.0.0.1", $port, $e, $m, 10); printf("%s, port %d: %s after %.2f s\n", $name, $port, $c ? "answered" : trim($m), microtime(true) - $t); }'
+
+      - name: The machine
+        if: always()
+        run: Get-CimInstance Win32_Processor | Format-List Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed
+
+  linux:
+    name: Linux with the servers, all three ways, PHPUnit ${{ matrix.phpunit }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        phpunit: ['11.5.50', '12.5.8', '13.0.3']
+    services:
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: forge
+        ports:
+          - 3306
+        options: --health-cmd="mysqladmin ping" --health-start-period=30s --health-interval=10s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7.0
+        ports:
+          - 6379:6379
+        options: --entrypoint redis-server
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/framework
+          ref: 140cabc12ca4dacf61c87e63390694dafa89ff8f
+          persist-credentials: false
+
+      - name: Checkout the two changes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: changes
+          persist-credentials: false
+
+      - name: Setup PHP project
+        uses: ./.github/actions/setup-php-project
+        with:
+          php-version: 8.4
+          extensions: ${{ env.PHP_SHARED_EXTENSIONS }}, ${{ env.PHP_LINUX_EXTENSIONS }}
+          ini-values: error_reporting=E_ALL
+          redis-configure-opts: --enable-redis --enable-redis-igbinary --enable-redis-msgpack --enable-redis-lzf --with-liblzf --enable-redis-zstd --with-libzstd --enable-redis-lz4 --with-liblz4
+          redis-libs: liblz4-dev, liblzf-dev, libzstd-dev
+          composer-command: composer update --prefer-lowest --prefer-dist --no-interaction --no-progress --with="phpunit/phpunit:~${{ matrix.phpunit }}"
+
+      - name: The cache tests and the MySQL test
+        run: |
+          for change in as-it-is one-line ask-once; do
+            git checkout -q -- tests
+            if [ $change != as-it-is ]; then git apply changes/$change.diff; fi
+            echo "=== $change"; git diff --stat
+            vendor/bin/phpunit --no-coverage tests/Integration/Cache || echo "exit $?"
+            vendor/bin/phpunit --no-coverage tests/Integration/Auth/ApiAuthenticationWithEloquentTest.php || echo "exit $?"
+          done
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_USERNAME: root
+          AWS_ACCESS_KEY_ID: randomKey
+          AWS_SECRET_ACCESS_KEY: randomSecret

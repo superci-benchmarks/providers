@@ -1,0 +1,98 @@
+# laravel/framework at one commit, its Windows tests run with the project's own steps.
+# Here one machine runs all three versions, one after the other; the second machine takes them in the other order.
+#   as-it-is   nothing changed
+#   one-line   one-line.diff: four test classes that need a server name the systems they run on
+#   ask-once   ask-once.diff: the Memcached and Redis tests remember that no server answered
+# The run with one version to a machine used nine-jobs.yml, kept in this branch for reading.
+name: Windows tests at one commit, one machine
+
+on: { push: { branches: [check-l] } }
+
+permissions:
+  contents: read
+
+env:
+  PHP_SHARED_EXTENSIONS: dom, curl, libxml, mbstring, zip, pdo,  sqlite, pdo_sqlite, gd, imagick, redis, memcached, gmp, igbinary, msgpack, :php-psr
+  PHP_LINUX_EXTENSIONS: pcntl
+  PHP_WINDOWS_EXTENSIONS: pdo_mysql, fileinfo, ftp, intl
+
+jobs:
+  windows:
+    name: Windows, ${{ matrix.order }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['as-it-is ask-once one-line', 'one-line ask-once as-it-is']
+    steps:
+      - name: Set git to use LF
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/framework
+          ref: 140cabc12ca4dacf61c87e63390694dafa89ff8f
+          persist-credentials: false
+
+      - name: Checkout the two changes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: changes
+          persist-credentials: false
+
+      - name: Setup PHP project
+        uses: ./.github/actions/setup-php-project
+        with:
+          php-version: 8.4
+          extensions: ${{ env.PHP_SHARED_EXTENSIONS }}, ${{ env.PHP_WINDOWS_EXTENSIONS }}
+          composer-command: composer update --prefer-lowest --prefer-dist --no-interaction --no-progress --with="phpunit/phpunit:~13.0.3"
+
+      - name: Take version 1
+        shell: bash
+        run: |
+          set -- ${{ matrix.order }}; way=$1
+          git checkout -q -- tests
+          if [ "$way" != as-it-is ]; then git apply "changes/$way.diff"; fi
+          echo "=== $way"; git diff --stat -- tests
+
+      - name: Execute tests, version 1
+        run: vendor/bin/phpunit --no-coverage
+        env:
+          AWS_ACCESS_KEY_ID: random_key
+          AWS_SECRET_ACCESS_KEY: random_secret
+
+      - name: Take version 2
+        shell: bash
+        run: |
+          set -- ${{ matrix.order }}; way=$2
+          git checkout -q -- tests
+          if [ "$way" != as-it-is ]; then git apply "changes/$way.diff"; fi
+          echo "=== $way"; git diff --stat -- tests
+
+      - name: Execute tests, version 2
+        run: vendor/bin/phpunit --no-coverage
+        env:
+          AWS_ACCESS_KEY_ID: random_key
+          AWS_SECRET_ACCESS_KEY: random_secret
+
+      - name: Take version 3
+        shell: bash
+        run: |
+          set -- ${{ matrix.order }}; way=$3
+          git checkout -q -- tests
+          if [ "$way" != as-it-is ]; then git apply "changes/$way.diff"; fi
+          echo "=== $way"; git diff --stat -- tests
+
+      - name: Execute tests, version 3
+        run: vendor/bin/phpunit --no-coverage
+        env:
+          AWS_ACCESS_KEY_ID: random_key
+          AWS_SECRET_ACCESS_KEY: random_secret
+
+      - name: The machine
+        if: always()
+        run: Get-CimInstance Win32_Processor | Format-List Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed

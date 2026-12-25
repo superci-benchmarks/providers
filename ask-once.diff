@@ -1,0 +1,59 @@
+diff --git a/tests/Integration/Cache/MemcachedIntegrationTestCase.php b/tests/Integration/Cache/MemcachedIntegrationTestCase.php
+index 31fada3..8556cfa 100644
+--- a/tests/Integration/Cache/MemcachedIntegrationTestCase.php
++++ b/tests/Integration/Cache/MemcachedIntegrationTestCase.php
+@@ -7,10 +7,16 @@
+ 
+ abstract class MemcachedIntegrationTestCase extends TestCase
+ {
++    private static bool $connectionFailedOnce = false;
++
+     protected function setUp(): void
+     {
+         parent::setUp();
+ 
++        if (self::$connectionFailedOnce) {
++            $this->markTestSkipped('Memcached could not establish a connection.');
++        }
++
+         // Determine whether there is a running Memcached instance
+         $testConnection = new Memcached;
+ 
+@@ -22,6 +28,8 @@ protected function setUp(): void
+         $testConnection->getVersion();
+ 
+         if ($testConnection->getResultCode() > Memcached::RES_SUCCESS) {
++            self::$connectionFailedOnce = true;
++
+             $this->markTestSkipped('Memcached could not establish a connection.');
+         }
+ 
+@@ -30,7 +38,9 @@ protected function setUp(): void
+ 
+     protected function tearDown(): void
+     {
+-        $this->app['cache']->store('memcached')->flush();
++        if (! self::$connectionFailedOnce) {
++            $this->app['cache']->store('memcached')->flush();
++        }
+ 
+         parent::tearDown();
+     }
+diff --git a/tests/Integration/Cache/RedisCacheFunnelTest.php b/tests/Integration/Cache/RedisCacheFunnelTest.php
+index 308e86c..eb638b6 100644
+--- a/tests/Integration/Cache/RedisCacheFunnelTest.php
++++ b/tests/Integration/Cache/RedisCacheFunnelTest.php
+@@ -26,6 +26,13 @@ protected function cache(): Repository
+         return Cache::store('redis');
+     }
+ 
++    protected function releaseFunnelLocks(): void
++    {
++        if (! static::$connectionFailedOnceWithDefaultsSkip) {
++            parent::releaseFunnelLocks();
++        }
++    }
++
+     protected function tearDown(): void
+     {
+         parent::tearDown();
