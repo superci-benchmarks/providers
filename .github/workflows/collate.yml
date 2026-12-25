@@ -1,0 +1,17 @@
+name: collate
+on: push
+permissions: {}
+jobs:
+  collate:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-26.04, ubuntu-24.04, ubuntu-26.04-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: the one on the machine
+        run: |
+          sudo systemctl start postgresql; until pg_isready -q; do sleep .1; done
+          Q="select version(); select datname, datcollate, datctype, datlocprovider, pg_encoding_to_char(encoding) enc from pg_database where datname='postgres'; select string_agg(w, ' ' order by w) as sorted from (values ('a'),('B'),('c'),('D'),('_x'),('ä'),('z')) t(w); show max_connections; show fsync; show timezone"
+          echo "$Q" > /tmp/q.sql; sudo -u postgres psql -At -f /tmp/q.sql | sed 's/^/MACHINE /'; locale | head -3
+      - name: Docker's
+        run: |
+          for v in 18 16; do docker run -d --name p$v -e POSTGRES_PASSWORD=x -v /tmp/q.sql:/q.sql postgres:$v >/dev/null; until docker exec p$v pg_isready -q -h 127.0.0.1; do sleep .2; done; docker exec -u postgres p$v psql -At -f /q.sql | sed "s/^/DOCKER$v /"; done
