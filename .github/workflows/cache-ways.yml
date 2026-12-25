@@ -1,5 +1,5 @@
 name: Three cache cures, as printed
-on: { pull_request: {}, push: { branches: [main] } }
+on: { push: { branches: [cache-ways-after] } }
 permissions: { contents: read, packages: write }
 jobs:
   rust:
