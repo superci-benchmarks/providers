@@ -1,0 +1,288 @@
+# TRIAL for idea 13, "CI lines, measured". Put it in a PUBLIC repository as .github/workflows/lines.yml and push the branch "lines".
+# GitHub's standard runners are free there: $0. 102 short jobs, about 25 minutes with 20 at once. Needs no secret and no permission.
+# Every line is tried with and without on the same machine, there and back (A B B A), in 3 jobs; the four "alone" jobs change the
+# machine in a way that cannot be undone, so there each way has a machine of its own.
+# In a PRIVATE repository the same file runs only six lines once, on the 2-CPU machine: about 50 of the 2,000 free minutes.
+# Results: lines "R,line,way,job,milliseconds,exit code,check" in each log and summary. The check says that the same work was done.
+name: lines
+on:
+  push:
+    branches: [lines]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lines-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  env-lines:
+    name: ${{ matrix.line }} ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: ${{ fromJSON(github.event.repository.private && '[1]' || '[1,2,3]') }}
+        line: ${{ fromJSON(github.event.repository.private && '["make","cmake","coverage","rust","jvm","maven"]' || '["make","cmake","ctest","coverage","pip","php","rust","bat","jvm","maven","tsc","vite","go","ruby","yarn","cypress","puppeteer"]') }}
+    env:
+      LINE: ${{ matrix.line }}
+      N: ${{ matrix.n }}
+    steps:
+      - if: matrix.line == 'ruby'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: with and without
+        run: |
+          cat > "$RUNNER_TEMP/lines.sh" <<'EOF'
+          #!/bin/bash
+          # lines.sh: one line, each way twice, there and back
+          ms() { python3 -c 'import time; print(time.time_ns() // 1000000)'; }
+          get() { git -c advice.detachedHead=false clone -q --depth 1 -b "$2" "https://github.com/$1" "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"; }
+          sha() { mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && git init -q . && git fetch -q --depth 1 "https://github.com/$1" "$2" && git checkout -q FETCH_HEAD; }
+          one() { # one "way|shell code that sets the line"
+            local way=${1%%|*} code=${1#*|} c=0 t
+            bash -c "$before" >/dev/null 2>&1; sync
+            t=$(ms)
+            bash -eo pipefail -c "$code"$'\n'"$cmd" >"$LOG" 2>&1 || c=$?
+            t=$(($(ms) - t))
+            echo "R,$LINE,$way,$N,$t,$c,$(bash -c "$check" 2>&1 | tr -s '\n, ' ' ' | cut -c1-140)" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$c" = 0 ] || tail -25 "$LOG"
+          }
+          export LOG=$RUNNER_TEMP/log PY PKGS T
+          PY=$(ls -d /opt/hostedtoolcache/Python/3.13.*/x64/bin/python3 2>/dev/null | tail -1)
+          before=true check=true
+          case $LINE in
+            make) get redis/redis 8.4.0
+              ways=("without|" "with|export MAKEFLAGS=-j4")
+              before='make distclean'; cmd='make MALLOC=libc'; check='src/redis-server --version | cut -c1-24' ;;
+            cmake) get fmtlib/fmt 12.2.1
+              ways=("without|" "with|export CMAKE_BUILD_PARALLEL_LEVEL=4" "ninja|export CMAKE_GENERATOR=Ninja")
+              before='rm -rf b'; cmd='cmake -S . -B b && cmake --build b'; check='ls b/bin | wc -l' ;;
+            ctest) get Blosc/c-blosc2 v3.10.1
+              { cmake -S . -B b -DBUILD_BENCHMARKS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_FUZZERS=OFF && cmake --build b --parallel 4; } >"$LOG" 2>&1 || tail -20 "$LOG"
+              ways=("without|" "with|export CTEST_PARALLEL_LEVEL=4")
+              cmd='ctest --test-dir b'; check='grep -a "tests passed" "$LOG"' ;;
+            coverage) get networkx/networkx networkx-3.7
+              "$PY" -m venv v; v/bin/pip install -q -e '.[default,test]' coverage
+              printf '[run]\nbranch = False\nsource = networkx\n' >lines.rc
+              T='networkx/algorithms/flow networkx/algorithms/isomorphism networkx/algorithms/centrality'
+              ways=("without|" "with|export COVERAGE_CORE=sysmon" "no-coverage|export PLAIN=1")
+              before='rm -f .coverage'
+              cmd='if [ -n "${PLAIN:-}" ]; then v/bin/python -m pytest -q $T; else v/bin/python -m coverage run --rcfile=lines.rc -m pytest -q $T; fi'
+              check='grep -aE " passed" "$LOG" | tail -1 | cut -d" " -f1-2; v/bin/python -m coverage report --rcfile=lines.rc 2>/dev/null | tail -1' ;;
+            pip) mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"; pipx install uv >/dev/null 2>&1
+              PKGS='django pandas scikit-learn numpy scipy requests flask fastapi pydantic sqlalchemy pytest boto3 pillow cryptography'
+              ways=("without|" "with|export PIP_NO_COMPILE=1" "uv|export USE=uv")
+              before='rm -rf v ~/.cache/pip ~/.cache/uv; "$PY" -m venv v'
+              cmd='if [ "${USE:-}" = uv ]; then VIRTUAL_ENV=$PWD/v uv pip install -q $PKGS; else v/bin/pip install -q $PKGS; fi'
+              check='v/bin/python -c "import time; t=time.time(); import django, pandas, sklearn, boto3, fastapi, sqlalchemy; print(\"first import\", round(time.time()-t, 1))"' ;;
+            php) get doctrine/orm 3.8.0; composer install -q --no-interaction
+              ways=("without|" "with|export XDEBUG_MODE=off")
+              cmd='vendor/bin/phpunit'; check='grep -aE "^(OK|Tests:)" "$LOG"; php -v | grep -o "Xdebug v[0-9.]*"' ;;
+            rust | bat)
+              if [ "$LINE" = rust ]; then get BurntSushi/ripgrep 16.0.0; else get sharkdp/bat v0.27.0; fi
+              cargo fetch -q --locked
+              ways=("without|" "debug0|export CARGO_PROFILE_DEV_DEBUG=0" "incremental0|export CARGO_INCREMENTAL=0" "both|export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0")
+              before='rm -rf target'; cmd='cargo test --no-run -q --workspace --locked'; check='echo "$(du -sm target | cut -f1) MB"' ;;
+            jvm) sha spring-projects/spring-petclinic 3be767b4d6ebde5e331302c546d31a3e6884737c
+              ./mvnw -q -B package -DskipTests >/dev/null 2>&1
+              ways=("without|" "with|export JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1" "serial|export JAVA_TOOL_OPTIONS='-XX:TieredStopAtLevel=1 -XX:+UseSerialGC'")
+              before='rm -rf target'; cmd="./mvnw -q -B package -Dtest='!*IntegrationTests' -Dsurefire.failIfNoSpecifiedTests=false"
+              check='echo "$(grep -hoE "<testsuite [^>]*tests=\"[0-9]+" target/surefire-reports/*.xml | grep -oE "[0-9]+$" | paste -sd+ | bc) tests"' ;;
+            maven) sha spring-petclinic/spring-petclinic-microservices 17339b57a3ee6da6aec5eb784b3e2f71c42b5c2f
+              mvn -q -B package -DskipTests >/dev/null 2>&1
+              ways=("without|" "with|export MAVEN_ARGS=-T1C")
+              before='find . -name target -type d -prune -exec rm -rf {} +'; cmd='mvn -q -B package'
+              check='echo "$(find . -path "*surefire-reports/*.xml" -exec grep -hoE "<testsuite [^>]*tests=\"[0-9]+" {} + | grep -oE "[0-9]+$" | paste -sd+ | bc) tests"' ;;
+            tsc | vite) get excalidraw/excalidraw v0.18.1; yarn install --frozen-lockfile --ignore-engines >/dev/null 2>&1
+              ways=("without|" "semi64|export NODE_OPTIONS=--max-semi-space-size=64" "semi128|export NODE_OPTIONS=--max-semi-space-size=128")
+              if [ "$LINE" = tsc ]; then cmd='npx tsc --noEmit'; else cmd='cd excalidraw-app && npx vite build'; before='rm -rf excalidraw-app/build'; check='du -sm excalidraw-app/build | cut -f1'; fi ;;
+            go) get cli/cli v2.108.0; go mod download
+              ways=("without|" "with|export GOGC=400")
+              before='go clean -cache'; cmd='go build ./...'; check='go version | cut -d" " -f3' ;;
+            ruby) get rubocop/rubocop v1.93.0; bundle install --quiet
+              ways=("without|" "with|export RUBY_YJIT_ENABLE=1")
+              cmd='bundle exec rspec spec/rubocop/cop'; check='grep -aE "^[0-9]+ examples" "$LOG"' ;;
+            yarn) get prettier/prettier 3.10.3
+              # "without" is what Yarn 4 turns on by itself in every pull request of a public repository
+              ways=("without|export YARN_ENABLE_HARDENED_MODE=1" "with|export YARN_ENABLE_HARDENED_MODE=0")
+              before='rm -rf node_modules ~/.yarn .yarn/install-state.gz .yarn/unplugged'; cmd='yarn install --immutable'; check='echo "$(ls node_modules | wc -l) folders"' ;;
+            cypress | puppeteer) mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"; npm init -y >/dev/null
+              if [ "$LINE" = cypress ]; then ways=("without|" "with|export CYPRESS_INSTALL_BINARY=0"); cmd='npm i --no-audit --no-fund cypress@16'
+              else ways=("without|" "with|export PUPPETEER_SKIP_DOWNLOAD=1"); cmd='npm i --no-audit --no-fund puppeteer@26'; fi
+              before='rm -rf node_modules package-lock.json ~/.cache/Cypress ~/.cache/puppeteer; npm cache clean --force'
+              check='echo "$(du -scm ~/.cache/Cypress ~/.cache/puppeteer node_modules 2>/dev/null | tail -1 | cut -f1) MB"' ;;
+          esac
+          k=$(((N - 1) % ${#ways[@]}))
+          order=("${ways[@]:k}" "${ways[@]:0:k}")
+          echo '```' >>"$GITHUB_STEP_SUMMARY"
+          for w in "${order[@]}"; do one "$w"; done
+          for ((i = ${#order[@]} - 1; i >= 0; i--)); do one "${order[i]}"; done
+          echo "M,$LINE,$N,$(nproc) CPUs,$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >>"$GITHUB_STEP_SUMMARY"
+          EOF
+          bash "$RUNNER_TEMP/lines.sh"
+
+  alone:
+    if: ${{ !github.event.repository.private }}
+    name: ${{ matrix.way }} ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+        way: [apt-usual, apt-no-recommends, apt-no-man-db, apt-no-update, playwright-usual, playwright-chromium, playwright-chromium-no-deps, playwright-shell-no-deps, android-usual, android-nodiscard]
+    env:
+      WAY: ${{ matrix.way }}
+      N: ${{ matrix.n }}
+    steps:
+      - name: once on a fresh machine
+        run: |
+          ms() { python3 -c 'import time; print(time.time_ns() // 1000000)'; }
+          cd "$RUNNER_TEMP"; c=0; check=''
+          case $WAY in playwright-*) npm init -y >/dev/null; npm i --no-audit --no-fund -s playwright@1.66.1 ;; esac
+          t=$(ms)
+          case $WAY in
+            apt-usual) sudo apt-get update -qq && sudo apt-get install -y -qq libvips-dev ffmpeg ;;
+            apt-no-recommends) sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libvips-dev ffmpeg ;;
+            apt-no-man-db) sudo rm -f /var/lib/man-db/auto-update; sudo apt-get update -qq && sudo apt-get install -y -qq libvips-dev ffmpeg ;;
+            apt-no-update) sudo apt-get install -y -qq libvips-dev ffmpeg ;;
+            playwright-usual) npx playwright install --with-deps ;;
+            playwright-chromium) npx playwright install --with-deps chromium ;;
+            playwright-chromium-no-deps) npx playwright install chromium ;;
+            playwright-shell-no-deps) npx playwright install --only-shell chromium ;;
+            android-usual) sudo rm -rf /usr/local/lib/android; sync ;;
+            android-nodiscard) sudo mount -o remount,nodiscard / && sudo rm -rf /usr/local/lib/android; sync ;;
+          esac >log 2>&1 || c=$?
+          t=$(($(ms) - t))
+          case $WAY in
+            apt-*) check="$(pkg-config --modversion vips) $(ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3) $(grep -c '^Setting up' log) packages" || true ;;
+            playwright-*) check=$(node -e 'require("playwright").chromium.launch().then(async b => { const p = await b.newPage(); await p.setContent("<title>it runs</title>"); console.log(await p.title()); await b.close() })' 2>&1 | head -2 | tr '\n,' '  ') || true ;;
+            android-*) check="$(df -BG --output=avail / | tail -1) free, $(findmnt -no OPTIONS / | tr ',' ' ')" ;;
+          esac
+          { echo '```'; echo "R,${WAY%%-*},${WAY#*-},$N,$t,$c,${check//,/ }"; echo "M,$WAY,$N,$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$c" = 0 ] || tail -20 log
+
+  history:
+    if: ${{ !github.event.repository.private }}
+    name: history ${{ matrix.repo }} ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+        repo: [facebook/react, django/django, vitejs/vite]
+    env:
+      REPO: ${{ matrix.repo }}
+      N: ${{ matrix.n }}
+    steps:
+      - run: echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - name: "without: fetch-depth: 0"
+        uses: actions/checkout@v7
+        with: { repository: "${{ matrix.repo }}", path: full, fetch-depth: 0, persist-credentials: false }
+      - run: |
+          echo "R,history,without,$N,$((($(date +%s%N) - T) / 1000000)),0,$REPO $(git -C full rev-list --count HEAD) commits $(du -sm full/.git | cut -f1) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - name: "with: fetch-depth: 0 and filter: blob:none"
+        uses: actions/checkout@v7
+        with: { repository: "${{ matrix.repo }}", path: blobless, fetch-depth: 0, filter: "blob:none", persist-credentials: false }
+      - run: |
+          echo "R,history,with,$N,$((($(date +%s%N) - T) / 1000000)),0,$REPO $(git -C blobless rev-list --count HEAD) commits $(du -sm blobless/.git | cut -f1) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - name: "one commit only: the default"
+        uses: actions/checkout@v7
+        with: { repository: "${{ matrix.repo }}", path: one, persist-credentials: false }
+      - run: echo "R,history,one-commit,$N,$((($(date +%s%N) - T) / 1000000)),0,$REPO" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  artifact:
+    if: ${{ !github.event.repository.private }}
+    name: artifact ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    env:
+      N: ${{ matrix.n }}
+    steps:
+      - name: something already compressed, and a folder of 640 MB
+        run: |
+          mkdir a; tar --zstd -cf a/go.tar.zst -C /opt/hostedtoolcache go
+          cp -r /opt/hostedtoolcache/node b; find b -type l -delete
+          echo "compressed file $(du -sm a | cut -f1) MB, folder $(du -sm b | cut -f1) MB in $(find b -type f | wc -l) files" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with: { name: "file-usual-${{ matrix.n }}", path: a, retention-days: 1 }
+      - run: |
+          echo "R,artifact-file,without,$N,$((($(date +%s%N) - T) / 1000000)),0," | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with: { name: "file-0-${{ matrix.n }}", path: a, retention-days: 1, compression-level: 0 }
+      - run: |
+          echo "R,artifact-file,with,$N,$((($(date +%s%N) - T) / 1000000)),0," | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with: { name: "folder-usual-${{ matrix.n }}", path: b, retention-days: 1 }
+      - run: |
+          echo "R,artifact-folder,without,$N,$((($(date +%s%N) - T) / 1000000)),0," | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - run: tar --zstd -cf b.tar.zst b
+      - uses: actions/upload-artifact@v7
+        with: { name: "folder-packed-${{ matrix.n }}", path: b.tar.zst, retention-days: 1, compression-level: 0 }
+      - run: echo "R,artifact-folder,packed-first,$N,$((($(date +%s%N) - T) / 1000000)),0," | tee -a "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    if: ${{ !github.event.repository.private }}
+    name: docker ${{ matrix.way }} ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+        way: [without, with]
+    env:
+      WAY: ${{ matrix.way }}
+      N: ${{ matrix.n }}
+    steps:
+      - run: |
+          printf 'FROM node:24-slim\nWORKDIR /app\nRUN npm init -y && npm i --no-audit --no-fund next@15 react@19 react-dom@19\n' >Dockerfile
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - if: matrix.way == 'without'
+        uses: docker/setup-buildx-action@v4
+      - if: matrix.way == 'with'
+        uses: docker/setup-buildx-action@v4
+        with: { driver: docker }
+      - uses: docker/build-push-action@v7
+        with: { context: ., load: true, tags: "app:latest" }
+      - run: echo "R,docker,$WAY,$N,$((($(date +%s%N) - T) / 1000000)),0,$(docker run --rm app:latest node -p 'require("/app/node_modules/next/package.json").version') $(docker image inspect -f '{{.Size}}' app:latest)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  gcloud:
+    if: ${{ !github.event.repository.private }}
+    name: gcloud ${{ matrix.n }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    env:
+      N: ${{ matrix.n }}
+    steps:
+      - run: echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v3
+        continue-on-error: true
+        with: { skip_install: true }
+      - run: |
+          echo "R,gcloud,with,$N,$((($(date +%s%N) - T) / 1000000)),0,$(gcloud version 2>/dev/null | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "T=$(date +%s%N)" >>"$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v3
+        continue-on-error: true
+      - run: echo "R,gcloud,without,$N,$((($(date +%s%N) - T) / 1000000)),0,$(gcloud version 2>/dev/null | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
