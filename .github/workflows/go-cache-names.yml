@@ -1,0 +1,187 @@
+# Which jobs share a cache of setup-go, and which lines give a job one of its own?
+# Each small job below ends with setup-go's own line: "Cache saved with the key: NAME".
+name: go-cache-names
+on:
+  push:
+    branches: [go-cache]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+
+  # 1. One line, three versions of setup-go. "as it is" stands for a lint job, "go.*" for a test job.
+
+  v7-as-it-is:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - &small
+        name: A small project
+        run: |
+          printf 'module example.com/small\n\ngo 1.26\n\nrequire github.com/google/uuid v1.6.0\n' > go.mod
+          printf 'github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\ngithub.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=\n' > go.sum
+          printf 'package small\n\nimport "github.com/google/uuid"\n\nfunc ID() string { return uuid.NewString() }\n' > small.go
+          printf 'package small\n\nimport "testing"\n\nfunc TestID(t *testing.T) {\n\tif len(ID()) != 36 {\n\t\tt.Fatal(ID())\n\t}\n}\n' > small_test.go
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+
+  v7-with-the-line:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.*
+      - run: go test ./...
+
+  v6-as-it-is:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+
+  v6-with-the-line:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.*
+      - run: go test ./...
+
+  v5-as-it-is:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+
+  v5-with-the-line:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.*
+      - run: go test ./...
+
+  # 2. Tests with and without -race in one matrix: the line and a small file with the variant's name.
+
+  matrix-with-a-name-file:
+    strategy:
+      matrix:
+        flags: ['', '-race']
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *small
+      - run: echo "tests ${{ matrix.flags }}" > cache-name.txt
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.*
+            cache-name.txt
+      - run: go test ${{ matrix.flags }} ./...
+
+  # 3. Several modules under a go.work. "change" is one more line in the second module's go.sum.
+
+  modules-as-it-is:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - &modules
+        name: Two modules
+        env: { CHANGE: '${{ matrix.change }}' }
+        run: |
+          mkdir a b
+          printf 'go 1.26\n\nuse (\n\t./a\n\t./b\n)\n' > go.work
+          printf 'module example.com/a\n\ngo 1.26\n' > a/go.mod
+          printf 'package a\n\nfunc One() int { return 1 }\n' > a/a.go
+          printf 'module example.com/b\n\ngo 1.26\n\nrequire github.com/google/uuid v1.6.0\n' > b/go.mod
+          printf 'github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\ngithub.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=\n' > b/go.sum
+          printf 'package b\n\nimport "github.com/google/uuid"\n\nfunc ID() string { return uuid.NewString() }\n' > b/b.go
+          printf 'package b\n\nimport "testing"\n\nfunc TestID(t *testing.T) {\n\tif len(ID()) != 36 {\n\t\tt.Fatal(ID())\n\t}\n}\n' > b/b_test.go
+          if [ -n "$CHANGE" ]; then printf 'golang.org/x/text v0.20.0 h1:gK/Kv2otX8gz+wn7Rmb3vT96ZwuoxnQlY+HlJVj7Qug=\n' >> b/go.sum; fi
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+      - run: go vet ./a ./b
+
+  modules-with-the-line:
+    strategy: { matrix: { change: ['', yes] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *modules
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.*'
+      - run: go test ./a ./b
+
+  modules-with-the-root-only:
+    strategy: { matrix: { change: ['', yes] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *modules
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: go.*
+      - run: go test ./a ./b
+
+  # 4. A name file must be written after checkout, which starts by emptying the folder.
+
+  name-file-before-checkout:
+    strategy: { matrix: { goos: [linux, windows] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: amd64
+    steps:
+      - run: echo "$GOOS $GOARCH" > env.txt
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.sum
+            env.txt
+      - run: ls env.txt || true; go build fmt
+
+  name-file-after-checkout:
+    strategy: { matrix: { goos: [linux, windows] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: amd64
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$GOOS $GOARCH" > env.txt
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.sum
+            env.txt
+      - run: ls env.txt || true; go build fmt

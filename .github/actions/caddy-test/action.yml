@@ -1,0 +1,43 @@
+name: caddy-test
+description: The steps of Caddy's own test job, timed, with the compiled packages counted
+inputs:
+  say: { description: written in front of the result, required: true }
+  change: { description: a number written into one file before the build, required: false, default: '' }
+runs:
+  using: composite
+  steps:
+    - name: Get, build, start and test
+      shell: bash
+      env:
+        SAY: ${{ inputs.say }}
+        CHANGE: ${{ inputs.change }}
+        GOFLAGS: '-tags=nobadger,nomysql,nopgx'
+      run: |
+        case "$RUNNER_OS" in
+          Linux) cpu=$(lscpu | sed -n 's/^Model name: *//p') ;;
+          macOS) cpu=$(sysctl -n machdep.cpu.brand_string) ;;
+          *) cpu=$(powershell -NoProfile -Command '(Get-CimInstance Win32_Processor).Name' | tr -d '\r' | head -1) ;;
+        esac
+        go version
+        # one ordinary file changed after the cache was saved, as in a pull request
+        if [ -n "$CHANGE" ]; then
+          printf '\nfunc changedAfterTheCacheWasSaved() int { return %s }\n' "$CHANGE" >> modules/caddyhttp/reverseproxy/reverseproxy.go
+          git diff --stat
+        fi
+        # packages compiled, packages taken from the cache and the processor seconds of compiling, from Go's own list of actions
+        count() { jq -r '[.[]|select(.Mode=="build" and (.Package//"")!="")] | map(select((.Cmd//[])|any(test("[/\\\\]compile(\\.exe)? ")))) as $c | "\($c|length) \(length-($c|length)) \($c|map((.CmdUser//0)+(.CmdSys//0))|add//0|./1e9|floor)"' "$1" | tr -d '\r'; }
+        export GOTRIAL="$RUNNER_TEMP"
+
+        SECONDS=0; go get -v -t -d ./...; get=$SECONDS
+
+        SECONDS=0; ( cd cmd/caddy && CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -v -debug-actiongraph="$GOTRIAL/build.json" ) 2>&1 | tee "$GOTRIAL/build.txt"; build=$SECONDS
+
+        ( cd cmd/caddy && ./caddy start && ./caddy stop )
+
+        SECONDS=0; status=0
+        GODEBUG=http2xconnect=1 go test -debug-actiongraph="$GOTRIAL/tests.json" -coverprofile="cover-profile.out" -short -race ./... 2>&1 | tee "$GOTRIAL/tests.txt" || status=$?
+        tests=$SECONDS
+
+        set -- $(count "$GOTRIAL/build.json") $(count "$GOTRIAL/tests.json")
+        echo "RESULT $SAY | $RUNNER_OS | $cpu | get $get s | build $build s, compiled $1, kept $2, processor $3 s | tests $tests s, compiled $4, kept $5, processor $6 s | test packages run $(grep -E '^ok ' "$GOTRIAL/tests.txt" | grep -vc '(cached)' || true), cached $(grep -c '(cached)' "$GOTRIAL/tests.txt" || true), failed $(grep -cE '^FAIL\s+\S+\s+[0-9.]+s' "$GOTRIAL/tests.txt" || true) | status $status"
+        exit $status

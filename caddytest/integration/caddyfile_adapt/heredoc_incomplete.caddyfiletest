@@ -1,0 +1,9 @@
+:80
+
+handle {
+    respond <<EOF
+    Hello
+# missing EOF marker
+}
+----------
+incomplete heredoc <<EOF on line #8, expected ending marker EOF
