@@ -1,0 +1,12 @@
+name: mac
+on: { push: { branches: [mac] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    name: mac ${{ matrix.n }}
+    runs-on: macos-26
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash mac-trial.sh
