@@ -1,0 +1,95 @@
+name: The page, block by block
+on: { push: { branches: [caches-page] } }
+permissions: { contents: read, packages: read }
+jobs:
+  one:
+    name: "1, the same key and how it begins"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: programs
+          key: programs-${{ runner.os }}-${{ hashFiles('crates/**', 'providers/**', 'build.sh') }}
+      - run: ls programs 2>/dev/null || { ./build.sh; mkdir programs; date > programs/when; }
+      - uses: actions/cache@v6
+        with:
+          path: .eslintcache
+          key: eslint-${{ github.run_id }}
+          restore-keys: eslint-
+      - run: cat .eslintcache 2>/dev/null || echo none; date > .eslintcache
+  three:
+    name: "3, only main saves"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        id: made
+        with: { path: made, key: "made-${{ hashFiles('src/**') }}" }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: ./make-it.sh
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/main'
+        with: { path: made, key: "made-${{ hashFiles('src/**') }}" }
+      - run: cat made/when
+  four:
+    name: "4 and 6, setup-go and the date"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.*
+      - shell: bash
+        run: |
+          d=$(go env GOCACHE); mkdir -p "$d"
+          date +%s > "$d/trim.txt"
+      - run: cat "$(go env GOCACHE)/trim.txt"; go vet ./...; go test ./...
+  five:
+    name: "5, pull or build"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          IMAGE=ghcr.io/superci-benchmarks/cache-ways:${{ hashFiles('Dockerfile') }}
+          docker pull "$IMAGE" || docker build -t "$IMAGE" .
+  seven:
+    name: "7, the result"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        id: node
+        with:
+          node-version: 24
+      - uses: actions/cache@v6
+        id: modules
+        with:
+          path: node_modules
+          key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: node -e 'console.log(require("is-number")(5))'
+  nine:
+    name: "9, a file and a commit"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+      - run: mkdir -p .next/cache; ls .next/cache; date > .next/cache/$GITHUB_SHA
