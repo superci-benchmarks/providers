@@ -1,0 +1,71 @@
+name: Services
+# How long databases take to answer in CI, which way of having Postgres is quickest, and which folders give back the most disk. A trial, once.
+on: { push: { branches: [services] } }
+permissions: { contents: read }
+jobs:
+  ready:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PATH=$PWD/bin:$PATH
+          pg='-e POSTGRES_PASSWORD=x' q='psql -h 127.0.0.1 -U postgres -c "select 1"'
+          ready postgres:18 postgres:18 "$pg" "$q"; ready postgres:18-alpine postgres:18-alpine "$pg" "$q"; ready pgvector pgvector/pgvector:pg18 "$pg" "$q"
+          ready mysql:8.4 mysql:8.4 '-e MYSQL_ROOT_PASSWORD=x' 'mysql -h 127.0.0.1 -uroot -px -e "select 1"'
+          ready mariadb:11 mariadb:11 '-e MARIADB_ROOT_PASSWORD=x' 'mariadb -h 127.0.0.1 -uroot -px -e "select 1"'
+          ready redis:8 redis:8 '' 'redis-cli ping | grep PONG'; ready valkey valkey/valkey:9 '' 'valkey-cli ping | grep PONG'
+          ready mongo:8 mongo:8 '' 'mongosh --quiet --eval "db.runCommand({ping:1}).ok" | grep 1'
+          ready rabbitmq:4 rabbitmq:4 '' 'rabbitmq-diagnostics -q check_port_connectivity'
+          ready kafka apache/kafka:4.1.0 '' '/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list'
+          ready redpanda redpandadata/redpanda:latest '' 'rpk cluster info' 'redpanda start --mode dev-container --smp 1'
+          ready clickhouse clickhouse/clickhouse-server:25.8 '-e CLICKHOUSE_SKIP_USER_SETUP=1' 'clickhouse-client -q "select 1"'
+          ready elasticsearch elasticsearch:9.1.3 '-e discovery.type=single-node -e xpack.security.enabled=false -e ES_JAVA_OPTS=-Xmx1g' 'curl -sf localhost:9200/_cluster/health'
+          ready opensearch opensearchproject/opensearch:3 '-e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true' 'curl -sf localhost:9200/_cluster/health'
+          ready minio minio/minio:latest '' 'curl -sf localhost:9000/minio/health/ready || mc ready local' 'server /data'
+          ready localstack localstack/localstack:4 '' 'curl -sf localhost:4566/_localstack/health'
+          ready mssql mcr.microsoft.com/mssql/server:2022-latest '-e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Passw0rd-x' '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Passw0rd-x -Q "select 1"'
+          ready nats nats:2-alpine '' 'wget -qO- localhost:8222/healthz' '-m 8222'
+          ready cassandra cassandra:5 '' 'cqlsh -e "describe cluster"'
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          for i in node:24 node:24-slim node:24-alpine python:3.14 python:3.14-slim golang:1.26 golang:1.26-alpine rust:1 rust:1-slim eclipse-temurin:25 ruby:3.4 php:8.4 ubuntu:24.04 debian:13-slim alpine:3 nginx:1 mcr.microsoft.com/playwright:v1.56.0-noble mcr.microsoft.com/dotnet/sdk:10.0 cypress/included:15.0.0 catthehacker/ubuntu:act-24.04; do
+            s=$(date +%s%N); if docker pull -q $i >/dev/null 2>/tmp/e; then echo "PULL|$i|$(( ($(date +%s%N)-s)/1000000 ))|$(docker image inspect -f '{{.Size}}' $i | awk '{printf "%.0f",$1/1e6}')"; else echo "PULL|$i|failed $(head -c 100 /tmp/e)"; fi; docker rmi $i >/dev/null 2>&1 || true
+          done
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > /tmp/w.sql <<'S'
+          create table t(id serial primary key, v text);
+          S
+          printf 'insert into t(v) values (repeat($$x$$,100));\n' > /tmp/one.sql
+          ms(){ echo $(( ($(date +%s%N)-$1)/1000000 )); }
+          work(){ psql -q "$1" -f /tmp/w.sql >/dev/null; s=$(date +%s%N); pgbench -n -c 1 -t 10000 -f /tmp/one.sql "$1" >/dev/null 2>&1; echo "$(ms $s)"; }
+          export PGPASSWORD=x; docker pull -q postgres:18 >/dev/null; psql --version; ls /usr/lib/postgresql
+          for r in 1 2 3; do
+            s=$(date +%s%N); docker run -d --name p1 -e POSTGRES_PASSWORD=x -p 5441:5432 postgres:18 >/dev/null; until psql -q "host=127.0.0.1 port=5441 user=postgres" -c 'select 1' >/dev/null 2>&1; do sleep .05; done; w=$(ms $s); echo "PG|container|$w|$(work 'host=127.0.0.1 port=5441 user=postgres')"; docker rm -fv p1 >/dev/null
+            s=$(date +%s%N); docker run -d --name p2 --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=x -p 5442:5432 postgres:18 >/dev/null; until psql -q "host=127.0.0.1 port=5442 user=postgres" -c 'select 1' >/dev/null 2>&1; do sleep .05; done; w=$(ms $s); echo "PG|container, files in memory|$w|$(work 'host=127.0.0.1 port=5442 user=postgres')"; docker rm -fv p2 >/dev/null
+            s=$(date +%s%N); docker run -d --name p3 -e POSTGRES_PASSWORD=x -p 5443:5432 postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null; until psql -q "host=127.0.0.1 port=5443 user=postgres" -c 'select 1' >/dev/null 2>&1; do sleep .05; done; w=$(ms $s); echo "PG|container, fsync off|$w|$(work 'host=127.0.0.1 port=5443 user=postgres')"; docker rm -fv p3 >/dev/null
+            s=$(date +%s%N); docker run -d --name p4 --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=x -p 5444:5432 postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null; until psql -q "host=127.0.0.1 port=5444 user=postgres" -c 'select 1' >/dev/null 2>&1; do sleep .05; done; w=$(ms $s); echo "PG|container, memory and fsync off|$w|$(work 'host=127.0.0.1 port=5444 user=postgres')"; docker rm -fv p4 >/dev/null
+            s=$(date +%s%N); sudo systemctl start postgresql; until sudo -u postgres psql -qc 'select 1' >/dev/null 2>&1; do sleep .05; done; w=$(ms $s); sudo -u postgres psql -qc "alter user postgres password 'x'"; echo "PG|the one already installed|$w|$(work 'host=127.0.0.1 port=5432 user=postgres')"; sudo -u postgres psql -qc 'drop table t' 2>/dev/null; sudo systemctl stop postgresql
+            b=$(ls -d /usr/lib/postgresql/*/bin | tail -1); s=$(date +%s%N); rm -rf /dev/shm/pg; $b/initdb -D /dev/shm/pg -A trust -U postgres --no-sync >/dev/null; $b/pg_ctl -D /dev/shm/pg -o '-p 5446 -k /tmp -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -w start >/dev/null; w=$(ms $s); echo "PG|a new one in memory from the installed programs|$w|$(work 'host=127.0.0.1 port=5446 user=postgres')"; $b/pg_ctl -D /dev/shm/pg -m immediate stop >/dev/null
+          done
+          npm i --silent @electric-sql/pglite >/dev/null 2>&1; cat > /tmp/l.mjs <<'S'
+          import { createRequire } from 'module'; const r = createRequire(process.cwd() + '/'); const a = Date.now(); const { PGlite } = r('@electric-sql/pglite'); const d = new PGlite(); await d.query('select 1'); const b = Date.now(); await d.exec('create table t(id serial primary key, v text)'); const c = Date.now(); for (let i = 0; i < 10000; i++) await d.query('insert into t(v) values (repeat($$x$$,100))'); console.log(`PG|PGlite (Postgres as a library)|${b - a}|${Date.now() - c}`)
+          S
+          for r in 1 2 3; do node /tmp/l.mjs; done
+  disk:
+    strategy: { matrix: { how: [as it comes, nodiscard] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          df -h / | tail -1; mount | grep ' / '; [ "${{ matrix.how }}" = nodiscard ] && sudo mount -o remount,nodiscard / ; true
+          for d in /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/Python /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node /usr/share/swift /usr/local/.ghcup /opt/ghc /usr/local/share/powershell /opt/google/chrome /opt/microsoft /usr/lib/google-cloud-sdk /opt/az /usr/local/share/chromium /usr/lib/jvm /usr/share/miniconda /usr/local/julia* /home/linuxbrew /usr/lib/llvm-*; do
+            [ -d "$d" ] || continue; mb=$(sudo du -sm "$d" | cut -f1); n=$(sudo find "$d" | wc -l); f=$(df --output=avail -m / | tail -1); s=$(date +%s%N); sudo rm -rf "$d"; sync; e=$(( ($(date +%s%N)-s)/1000000 )); echo "DISK|${{ matrix.how }}|$d|$mb|$n|$e|$(( $(df --output=avail -m / | tail -1) - f ))"; done
+          s=$(date +%s%N); docker image prune -af >/dev/null 2>&1; echo "DISK|${{ matrix.how }}|docker images|0|0|$(( ($(date +%s%N)-s)/1000000 ))|0"; df -h / | tail -1

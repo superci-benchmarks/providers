@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# ready NAME IMAGE OPTIONS CHECK [ARGUMENTS]: seconds to pull it, then from docker run to its first right answer, three times
+n=$1 i=$2 o=$3 k=$4 a=${5:-}; s=$(date +%s%N); docker pull -q "$i" >/dev/null 2>/tmp/e || { echo "NUM $n pull failed $(head -c 120 /tmp/e)"; exit 0; }
+p=$(( ($(date +%s%N)-s)/1000000 )); t=()
+for r in 1 2 3; do s=$(date +%s%N); docker run -d --name box $o "$i" $a >/dev/null 2>/tmp/e || { echo "NUM $n run failed $(head -c 160 /tmp/e)"; docker rm -f box >/dev/null 2>&1; exit 0; }
+  ok=; while [ $(( ($(date +%s%N)-s)/1000000000 )) -lt 60 ]; do timeout 5 docker exec box sh -c "$k" >/dev/null 2>&1 && { ok=1; break; }; sleep .1; done
+  t+=("$([ $ok ] && echo $(( ($(date +%s%N)-s)/1000000 )) || echo never)"); [ $ok ] || docker logs box 2>&1 | tail -3; docker rm -fv box >/dev/null 2>&1; [ $ok ] || break; done
+echo "READY|$n|$i|$p|${t[*]}|$(docker image inspect -f '{{.Size}}' "$i" | awk '{printf "%.0f",$1/1e6}')"; docker rmi "$i" >/dev/null 2>&1; exit 0
