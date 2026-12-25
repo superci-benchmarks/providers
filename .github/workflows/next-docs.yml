@@ -1,0 +1,51 @@
+name: The cache step from Next.js's docs, in a new Next.js app
+on: { push: { branches: [next-docs] } }
+permissions: { contents: read }
+jobs:
+  t:
+    name: ${{ matrix.key }}, ${{ matrix.try }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [as in the docs, commit instead]
+        try: [1, 2, 3]
+    env: { NEXT_TELEMETRY_DISABLED: "1" }
+    steps:
+      - name: A new app, as create-next-app makes it
+        run: |
+          npx --yes create-next-app@latest made --ts --eslint --tailwind --app --no-src-dir --import-alias '@/*' --use-npm --skip-install --disable-git --yes < /dev/null
+          shopt -s dotglob; mv made/* .; rmdir made
+          npm install --package-lock-only --no-audit --no-fund; cat package.json
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      # copied from https://nextjs.org/docs/app/guides/ci-build-caching (December 25, 2026)
+      - name: Cache as in the docs
+        if: matrix.key == 'as in the docs'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ${{ github.workspace }}/.next/cache
+          # Generate a new cache whenever packages or source files change.
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
+          # If source files changed but packages didn't, rebuild from a prior cache.
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
+      - name: Cache by commit
+        if: matrix.key == 'commit instead'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ${{ github.workspace }}/.next/cache
+          key: ${{ runner.os }}-nextjs2-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs2-${{ hashFiles('package-lock.json') }}-
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: What is there now
+        run: |
+          echo "files: $(find . -type f | wc -l); js, jsx, ts, tsx: $(find . -type f \( -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \) | wc -l), $(find . -type f \( -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \) -print0 | du -ch --files0-from=- | tail -1 | cut -f1); of them ours: $(find . -path ./node_modules -prune -o -path ./.next -prune -o -type f \( -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \) -print | wc -l)"
+          date -u +"last step ends %H:%M:%S.%N"
