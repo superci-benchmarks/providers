@@ -1,6 +1,6 @@
 import fsExtra from "fs-extra"
 
-export const FILE_BACKUP_SUFFIX = ".bak"
+export const FILE_BACKUP_SUFFIX = ".bak2"
 
 export class FileBackupError extends Error {
   filePath: string
