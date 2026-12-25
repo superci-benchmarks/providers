@@ -1,0 +1,58 @@
+name: nodejs.org's build, with the cache key from Next.js's docs and with two others
+on: { push: { branches: [node-site] } }
+permissions: { contents: read }
+jobs:
+  build:
+    name: ${{ matrix.os }}, ${{ matrix.key }}, ${{ matrix.try }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        key: [as it is, the commit, own folders]
+        try: [1, 2, 3]
+    steps:
+      # the steps of nodejs/nodejs.org, .github/workflows/build.yml (commit 635b9ca, December 23, 2026), without step-security/harden-runner
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: nodejs/nodejs.org, ref: 635b9ca16bd8664323e41dfff8388e55aacf8596, persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc }
+      - run: pnpm install --frozen-lockfile
+        shell: bash
+      - name: Use GNU tar instead BSD tar
+        if: matrix.os == 'windows-latest'
+        shell: cmd
+        run: echo C:\Program Files\Git\usr\bin>>"%GITHUB_PATH%"
+      - name: Cache as it is
+        if: matrix.key == 'as it is'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/site/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
+          restore-keys: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
+      - name: Cache by commit
+        if: matrix.key == 'the commit'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/site/.next/cache
+          key: ${{ runner.os }}-nextjs2-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-nextjs2-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: Cache by own folders
+        if: matrix.key == 'own folders'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/site/.next/cache
+          key: ${{ runner.os }}-nextjs3-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/site/*.ts', 'apps/site/*.tsx', 'apps/site/*.mjs', 'apps/site/app/**', 'apps/site/components/**', 'apps/site/hooks/**', 'apps/site/layouts/**', 'apps/site/next-data/**', 'apps/site/providers/**', 'apps/site/reducers/**', 'apps/site/util/**', 'packages/*/src/**') }}
+          restore-keys: ${{ runner.os }}-nextjs3-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: Build Next.js
+        run: node_modules/.bin/turbo build --filter=@node-core/website --cache-dir=.turbo/cache
+        env: { NODE_OPTIONS: "--max_old_space_size=4096", TURBOPACK_STATS: "${{ matrix.os == 'ubuntu-latest' }}", TURBO_TELEMETRY_DISABLED: "1", NEXT_TELEMETRY_DISABLED: "1" }
+      - name: Build Next.js (Static Export)
+        run: node_modules/.bin/turbo deploy --filter=@node-core/website --cache-dir=.turbo/cache
+        env: { NODE_OPTIONS: "--max_old_space_size=4096", NEXT_PUBLIC_STATIC_EXPORT_LOCALE: "false", TURBO_TELEMETRY_DISABLED: "1", NEXT_TELEMETRY_DISABLED: "1" }
+      - name: What is there now
+        shell: bash
+        run: |
+          echo "files: $(find . -type f | wc -l); js, jsx, ts, tsx: $(find . -type f \( -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \) | wc -l)"
