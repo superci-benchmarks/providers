@@ -1,0 +1,19 @@
+# TRIAL for idea 21: does uv only move the time to the first import, and how large is the Docker image?
+name: torch2
+on: { push: { branches: [torch2] } }
+permissions: { contents: read }
+jobs:
+  torch:
+    strategy: { fail-fast: false, matrix: { round: [1, 2, 3, 4, 5] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash torch2.sh ${{ matrix.round }}
+  image:
+    strategy: { fail-fast: false, matrix: { round: [1, 2, 3] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash image.sh ${{ matrix.round }}
