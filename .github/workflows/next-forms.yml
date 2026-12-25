@@ -1,0 +1,39 @@
+name: Three forms of the Next.js cache key, in a new app
+on: { push: { branches: [next-forms] } }
+permissions: { contents: read }
+jobs:
+  t:
+    name: forms ${{ matrix.try }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy: { fail-fast: false, matrix: { try: [1, 2, 3] } }
+    env: { NEXT_TELEMETRY_DISABLED: "1" }
+    steps:
+      - name: A new app, as create-next-app makes it
+        run: |
+          npx --yes create-next-app@latest made --ts --eslint --tailwind --app --no-src-dir --import-alias '@/*' --use-npm --skip-install --disable-git --yes < /dev/null
+          shopt -s dotglob; mv made/* .; rmdir made
+          npm install --no-audit --no-fund; ls -la; ls -la app
+          ls node_modules/next/dist/docs/01-app/02-guides/ | grep -i ci-build || true
+          grep -n "hashFiles" -r node_modules/next/dist/docs | head || true
+          cat AGENTS.md CLAUDE.md 2>/dev/null || true
+      - { run: 'date -u +"t before-docs %s.%N"' }
+      - { run: 'date -u +"t docs-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}" } }
+      - { run: 'date -u +"t before-old %s.%N"' }
+      - { run: 'date -u +"t old-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**.[jt]s', '**.[jt]sx') }}" } }
+      - { run: 'date -u +"t before-own %s.%N"' }
+      - { run: 'date -u +"t own-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('app/**', '*.ts', '*.mjs') }}" } }
+      - { run: 'date -u +"t before-lock %s.%N"' }
+      - { run: 'date -u +"t lock-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('package-lock.json') }}" } }
+      - { run: 'date -u +"t before-lockstar %s.%N"' }
+      - { run: 'date -u +"t lockstar-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**/package-lock.json') }}" } }
+      - { run: 'date -u +"t before-not %s.%N"' }
+      - { run: 'date -u +"t not-1 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx', '!node_modules/**') }}" } }
+      - name: Change one file of the app
+        run: echo "// changed" >> app/page.tsx
+      - { run: 'date -u +"t before-docs2 %s.%N"' }
+      - { run: 'date -u +"t docs-2 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}" } }
+      - { run: 'date -u +"t before-old2 %s.%N"' }
+      - { run: 'date -u +"t old-2 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('**.[jt]s', '**.[jt]sx') }}" } }
+      - { run: 'date -u +"t before-own2 %s.%N"' }
+      - { run: 'date -u +"t own-2 %s.%N"; echo "$K"', env: { K: "${{ hashFiles('app/**', '*.ts', '*.mjs') }}" } }
