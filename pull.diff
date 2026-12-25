@@ -1,0 +1,18 @@
+diff --git a/src/ci/docker/run.sh b/src/ci/docker/run.sh
+index 91ea72a..5ab50a8 100755
+--- a/src/ci/docker/run.sh
++++ b/src/ci/docker/run.sh
+@@ -129,6 +129,13 @@ if [ -f "$docker_dir/$image/Dockerfile" ]; then
+             echo "Building local Docker image"
+             retry docker "${build_args[@]}"
+         fi
++    # On PR CI jobs, download the image that an auto/try build has already built from the same
++    # inputs, if there is one, so that PRs are tested in the same image and hit the same sccache
++    # entries. A rebuild would start from the current base image, which can be a newer one.
++    elif [[ "$PR_CI_JOB" == "1" ]] && docker pull "${IMAGE_TAG}";
++    then
++        echo "Downloaded Docker image ${IMAGE_TAG} from CI, image did not change"
++        docker tag "${IMAGE_TAG}" rust-ci
+     # On PR CI jobs, we don't have permissions to write to the registry cache,
+     # but we can still read from it.
+     elif [[ "$PR_CI_JOB" == "1" ]];

@@ -1,0 +1,73 @@
+# The other half of the same change to src/ci/docker/run.sh in rust-lang/rust: what happens when there is no finished image
+# for the inputs. The cache version in the script is changed, so that the image's name is one that nobody has made.
+# Stops when the container starts.
+name: rust image, none to pull
+on:
+  push:
+    branches: [check-r]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CODE: 64e2c0d8ec35173ef4fe81ef9f03f3f5da5e2f7d
+  HEAD_SHA: e53ed4365bd7e790acd498f3cb683c5e962984f3
+  TOOLSTATE_REPO: "https://github.com/rust-lang-nursery/rust-toolstate"
+  TOOLSTATE_REPO_ACCESS_TOKEN: ""
+  RUSTUP_AUTO_INSTALL: 0
+
+jobs:
+  missing:
+    name: test-x86_64-gnu-miri, no image to pull
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI_JOB_NAME: test-x86_64-gnu-miri
+      GITHUB_WORKFLOW_RUN_ID: ${{ github.run_id }}
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      SCCACHE_BUCKET: rust-lang-ci-sccache2
+      SCCACHE_REGION: us-west-1
+      CACHE_DOMAIN: ci-caches.rust-lang.org
+    steps:
+      - name: The two files of this branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cp pull.diff until-container.py "$RUNNER_TEMP"
+
+      - name: Check out rust-lang/rust
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rust-lang/rust
+          ref: ${{ env.CODE }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Apply the change, and give the image a name that does not exist
+        run: |
+          git apply --verbose "$RUNNER_TEMP/pull.diff"
+          sed -i 's/echo "4" >> \$hash_key/echo "none" >> $hash_key/' src/ci/docker/run.sh
+          git diff
+
+      - name: add extra environment variables
+        run: src/ci/scripts/setup-environment.sh
+        env:
+          EXTRA_VARIABLES: '{"CARGO_UNSTABLE_BUILD_DIR_NEW_LAYOUT": true, "PR_CI_JOB": 1}'
+
+      - name: enable ipv6 on Docker
+        run: src/ci/scripts/enable-docker-ipv6.sh
+
+      - name: run the build until the container starts
+        run: |
+          set +e
+          env GITHUB_REPOSITORY=rust-lang/rust GITHUB_REPOSITORY_OWNER=rust-lang \
+              GITHUB_REF=refs/pull/168183/merge GITHUB_BASE_REF=main \
+              src/ci/scripts/run-build-from-ci.sh 2>&1 | python3 -u "$RUNNER_TEMP/until-container.py"
+          exit "${PIPESTATUS[1]}"
+        env:
+          AWS_ACCESS_KEY_ID: ""
+          AWS_SECRET_ACCESS_KEY: ""
