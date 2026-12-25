@@ -1,0 +1,210 @@
+# Go's build cache in the jobs of a large project, side by side: with the one cache
+# that all jobs share, and with a cache of the job's own. The first round saves the
+# caches at one commit; the second finds them at a commit of twelve days later.
+name: Go build caches, shared and own
+
+on:
+  push:
+    branches: [check-f]
+
+permissions:
+  contents: read
+
+jobs:
+  first:
+    name: "save: ${{ matrix.job }}, ${{ matrix.cache }} cache"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: End-to-end Tests, cache: shared, own: '', try: 1 }
+          - { job: Race Tests, cache: own, own: .go-version, try: 1 }
+          - { job: Unit Tests, cache: own, own: staticcheck.conf, try: 1 }
+          - { job: Code Consistency Checks, cache: own, own: Makefile, try: 1 }
+    steps:
+      - name: "Fetch source code"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hashicorp/terraform
+          ref: b07e3171bff445f459e8ccfbc4b42ae50ac78114
+          fetch-depth: ${{ matrix.job == 'Code Consistency Checks' && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Determine Go version
+        id: go
+        uses: ./.github/actions/go-version
+
+      # Nothing is found from an earlier run: the run's number is part of every cache's name.
+      - run: echo "$GITHUB_RUN_ID" > run.bak
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache-dependency-path: |
+            go.sum
+            run.bak
+            ${{ matrix.own }}
+
+      - name: Machine
+        run: |
+          lscpu | grep -E '^(CPU\(s\)|Model name|L3)'; free -g | sed -n 2p
+          head -1 /proc/stat; date +%s > "$RUNNER_TEMP/before"
+
+      - name: "Unit tests"
+        if: matrix.job == 'Unit Tests'
+        continue-on-error: true # the cache is saved even if one test does not pass
+        run: |
+          # We run tests for all packages from all modules in this repository.
+          for dir in $(go list -m -f '{{.Dir}}' github.com/hashicorp/terraform/...); do
+              (cd $dir && go test -cover "./...")
+          done
+
+      - name: "Race detector"
+        if: matrix.job == 'Race Tests'
+        continue-on-error: true # the cache is saved even if one test does not pass
+        run: |
+          go test -race ./internal/terraform ./internal/command ./internal/states ./internal/promising ./internal/stacks/...
+
+      - name: "End-to-end tests"
+        if: matrix.job == 'End-to-end Tests'
+        continue-on-error: true # the cache is saved even if one test does not pass
+        run: |
+          TF_ACC=1 go test -v ./internal/command/e2etest
+
+      - name: "go.mod and go.sum consistency check"
+        if: matrix.job == 'Code Consistency Checks'
+        continue-on-error: true # the cache is saved even if one test does not pass
+        run: |
+          make syncdeps
+          git status --porcelain
+
+      - name: Cache protobuf tools
+        if: matrix.job == 'Code Consistency Checks'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "tools/protobuf-compile/.workdir"
+          key: protobuf-tools-${{ hashFiles('tools/protobuf-compile/protobuf-compile.go') }}
+          restore-keys: |
+            protobuf-tools-
+
+      - name: "Code consistency checks"
+        if: matrix.job == 'Code Consistency Checks'
+        continue-on-error: true # the cache is saved even if one test does not pass
+        run: |
+          make fmtcheck importscheck vetcheck copyright generate staticcheck exhaustive protobuf
+          git status --porcelain
+
+      - name: What was built
+        if: ${{ !cancelled() }}
+        run: |
+          c=$(go env GOCACHE); m=$(go env GOMODCACHE)
+          head -1 /proc/stat
+          echo "written now: $(find "$c" -type f -name '*-d' -print0 | xargs -0 stat -c '%W %s' | awk -v t="$(cat "$RUNNER_TEMP/before")" '$1>=t {n++; s+=$2} END {printf "%d files, %.0f MB", n, s/1e6}')"
+          echo "on disk: build cache $(du -sm "$c" | cut -f1) MiB, modules $(du -sm "$m" | cut -f1) MiB"
+
+  then:
+    name: "find: ${{ matrix.job }}, ${{ matrix.cache }} cache (${{ matrix.try }})"
+    needs: first
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: Race Tests, cache: shared, own: '', try: 1 }
+          - { job: Race Tests, cache: own, own: .go-version, try: 1 }
+          - { job: Race Tests, cache: shared, own: '', try: 2 }
+          - { job: Race Tests, cache: own, own: .go-version, try: 2 }
+          - { job: Race Tests, cache: shared, own: '', try: 3 }
+          - { job: Race Tests, cache: own, own: .go-version, try: 3 }
+          - { job: Unit Tests, cache: shared, own: '', try: 1 }
+          - { job: Unit Tests, cache: own, own: staticcheck.conf, try: 1 }
+          - { job: Code Consistency Checks, cache: shared, own: '', try: 1 }
+          - { job: Code Consistency Checks, cache: own, own: Makefile, try: 1 }
+    steps:
+      - name: "Fetch source code"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hashicorp/terraform
+          ref: ff79b3b490ca06ec4acc0003212f46a0e89c9008
+          fetch-depth: ${{ matrix.job == 'Code Consistency Checks' && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Determine Go version
+        id: go
+        uses: ./.github/actions/go-version
+
+      # Nothing is found from an earlier run: the run's number is part of every cache's name.
+      - run: echo "$GITHUB_RUN_ID" > run.bak
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache-dependency-path: |
+            go.sum
+            run.bak
+            ${{ matrix.own }}
+
+      # Saved minutes ago; twelve days would lie between the two commits. Go goes by the
+      # files' dates: it drops what it has not used for five days.
+      - name: Give the build cache its real age
+        run: |
+          c=$(go env GOCACHE); find "$c" -exec touch -d '12 days ago' {} +
+          date -d '12 days ago' +%s > "$c/trim.txt"
+
+      - name: Machine
+        run: |
+          lscpu | grep -E '^(CPU\(s\)|Model name|L3)'; free -g | sed -n 2p
+          head -1 /proc/stat; date +%s > "$RUNNER_TEMP/before"
+
+      - name: "Unit tests"
+        if: matrix.job == 'Unit Tests'
+        run: |
+          # We run tests for all packages from all modules in this repository.
+          for dir in $(go list -m -f '{{.Dir}}' github.com/hashicorp/terraform/...); do
+              (cd $dir && go test -cover "./...")
+          done
+
+      - name: "Race detector"
+        if: matrix.job == 'Race Tests'
+        run: |
+          go test -race ./internal/terraform ./internal/command ./internal/states ./internal/promising ./internal/stacks/...
+
+      - name: "End-to-end tests"
+        if: matrix.job == 'End-to-end Tests'
+        run: |
+          TF_ACC=1 go test -v ./internal/command/e2etest
+
+      - name: "go.mod and go.sum consistency check"
+        if: matrix.job == 'Code Consistency Checks'
+        run: |
+          make syncdeps
+          git status --porcelain
+
+      - name: Cache protobuf tools
+        if: matrix.job == 'Code Consistency Checks'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "tools/protobuf-compile/.workdir"
+          key: protobuf-tools-${{ hashFiles('tools/protobuf-compile/protobuf-compile.go') }}
+          restore-keys: |
+            protobuf-tools-
+
+      - name: "Code consistency checks"
+        if: matrix.job == 'Code Consistency Checks'
+        run: |
+          make fmtcheck importscheck vetcheck copyright generate staticcheck exhaustive protobuf
+          git status --porcelain
+
+      - name: What was built
+        if: ${{ !cancelled() }}
+        run: |
+          c=$(go env GOCACHE); m=$(go env GOMODCACHE)
+          head -1 /proc/stat
+          echo "written now: $(find "$c" -type f -name '*-d' -print0 | xargs -0 stat -c '%W %s' | awk -v t="$(cat "$RUNNER_TEMP/before")" '$1>=t {n++; s+=$2} END {printf "%d files, %.0f MB", n, s/1e6}')"
+          echo "on disk: build cache $(du -sm "$c" | cut -f1) MiB, modules $(du -sm "$m" | cut -f1) MiB"
