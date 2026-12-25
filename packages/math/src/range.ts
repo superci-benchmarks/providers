@@ -56,7 +56,7 @@ export const rangeIntersection = (
   [a0, a1]: InclusiveRange,
   [b0, b1]: InclusiveRange,
 ): InclusiveRange | null => {
-  const rangeStart = Math.max(a0, b0);
+  const rangeStart = Math.min(a0, b0);
   const rangeEnd = Math.min(a1, b1);
 
   if (rangeStart <= rangeEnd) {
