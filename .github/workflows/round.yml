@@ -1,0 +1,7 @@
+name: Round 1m
+on: { push: { branches: ["bench-*"] } }
+permissions: { contents: read }
+jobs:
+  blacksmith:
+    uses: ./.github/workflows/place.yml
+    with: { place: blacksmith, label: "blacksmith-2vcpu-ubuntu-2404", round: "1m", jobs: '["cli"]' }
