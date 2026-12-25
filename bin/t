@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# t NAME command…: how long it took, in seconds, one line
+n=$1; shift; a=$(date +%s.%N); "$@" >/tmp/t.log 2>&1; e=$?; b=$(date +%s.%N)
+awk -v n="$n" -v a="$a" -v b="$b" -v e="$e" 'BEGIN{printf "NUM %s=%.2f exit=%d\n",n,b-a,e}'; [ $e = 0 ] || tail -3 /tmp/t.log; exit 0

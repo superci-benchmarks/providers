@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# ready NAME IMAGE "docker run options" "command that succeeds when it answers": pull, then start until it answers
+n=$1 i=$2 o=$3 c=$4; a=$(date +%s.%N); docker pull -q "$i" >/dev/null 2>&1 || { echo "NUM $n pull failed"; exit 0; }; b=$(date +%s.%N)
+z=$(docker image inspect -f '{{.Size}}' "$i"); docker run -d --name x $o "$i" ${5:-} >/dev/null; for k in $(seq 1200); do docker exec x sh -c "$c" >/dev/null 2>&1 && break; sleep 0.1; done; d=$(date +%s.%N)
+awk -v n="$n" -v a="$a" -v b="$b" -v d="$d" -v z="$z" -v k="$k" 'BEGIN{printf "NUM %s pull=%.2f start=%.2f size_mb=%.0f tries=%d\n",n,b-a,d-b,z/1e6,k}'; docker rm -f x >/dev/null 2>&1; docker rmi "$i" >/dev/null 2>&1
