@@ -1,0 +1,40 @@
+# TRIAL for idea 14: every new database on the installed Postgres sorts as Docker's image does
+name: collate3
+on: { push: { branches: [collate3] } }
+permissions: { contents: read }
+env:
+  SORT: "select string_agg(w, ' ' order by w) from (values ('a'),('B'),('c'),('D'),('_x'),('ä'),('z')) t(w)"
+jobs:
+  template1:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, ubuntu-24.04, ubuntu-26.04-arm], try: [1, 2, 3] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 4
+    steps:
+      - run: sudo systemctl start --no-block postgresql
+      - run: |
+          until pg_isready -q; do sleep .1; done
+          a=$(date +%s%3N)
+          sudo -u postgres psql \
+            -c "alter user postgres password 'x'" \
+            -c "alter database template1 is_template false" \
+            -c "drop database template1" \
+            -c "create database template1 template template0 locale 'en_US.utf8' is_template true"
+          echo "MS template1 $(( $(date +%s%3N) - a ))"
+          u=postgres://postgres:x@127.0.0.1
+          psql $u/postgres -c "create database app" -c "create database test_app encoding 'UTF8'"
+          for d in postgres app test_app; do echo "SORT $d: $(psql $u/$d -At -c "$SORT")"; done
+          psql $u/postgres -At -c "select 'DB ' || datname, datcollate, datistemplate, datallowconn from pg_database order by 1"
+  cluster:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, ubuntu-24.04, ubuntu-26.04-arm], try: [1, 2, 3] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 4
+    steps:
+      - run: |
+          a=$(date +%s%3N)
+          v=$(ls /etc/postgresql)
+          sudo pg_dropcluster $v main && sudo pg_createcluster --locale en_US.utf8 --start $v main
+          echo "MS cluster $(( $(date +%s%3N) - a ))"
+          sudo -u postgres psql -c "alter user postgres password 'x'"
+          u=postgres://postgres:x@127.0.0.1
+          psql $u/postgres -c "create database app"
+          for d in postgres app; do echo "SORT $d: $(psql $u/$d -At -c "$SORT")"; done
