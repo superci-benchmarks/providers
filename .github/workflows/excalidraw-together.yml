@@ -1,0 +1,45 @@
+name: excalidraw together
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with: { path: "**/node_modules", key: "node_modules-${{ hashFiles('pnpm-lock.yaml') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: sed -i '/"baseUrl"/d' tsconfig.json
+      - parallel:
+          - name: types
+            run: "bun check --no-script -p tsconfig.json --no-pretty"
+          - name: lint
+            run: "bun lint --no-script ."
+          - name: format
+            run: "node_modules/.bin/prettier '**/*.{css,scss,json,md,html,yml}' --ignore-path=.eslintignore --check"
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with: { path: "**/node_modules", key: "node_modules-${{ hashFiles('pnpm-lock.yaml') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: "node_modules/.bin/vitest run --shard=${{ matrix.n }}/3"

@@ -1,0 +1,44 @@
+name: vue together
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: vuejs/core, ref: 20e2eef27b04b2a2195c8cadffd3f7b00631512d }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with: { path: "**/node_modules", key: "node_modules-${{ hashFiles('pnpm-lock.yaml') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - parallel:
+          - name: types
+            run: "rm -rf temp && node_modules/.bin/tsc --incremental --noEmit"
+          - name: lint
+            run: "bun lint --no-script ."
+          - name: format
+            run: "bun fmt --check --no-script ."
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: vuejs/core, ref: 20e2eef27b04b2a2195c8cadffd3f7b00631512d }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with: { path: "**/node_modules", key: "node_modules-${{ hashFiles('pnpm-lock.yaml') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: "node_modules/.bin/vitest run --project 'unit*' --shard=${{ matrix.n }}/3"
