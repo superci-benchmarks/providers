@@ -1,0 +1,28 @@
+name: docker-own
+on: { push: { branches: [arm22] } }
+jobs:
+  image:
+    uses: docker/github-builder/.github/workflows/build.yml@v1
+    permissions: { contents: read, id-token: write, packages: write }
+    with:
+      output: image
+      push: true
+      sign: "false"
+      platforms: linux/amd64,linux/arm64
+      meta-images: ghcr.io/superci-benchmarks/arm22-a
+      meta-tags: type=raw,value=latest
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+  look:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions: { packages: read }
+    steps:
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - run: |
+          docker buildx imagetools inspect ghcr.io/superci-benchmarks/arm22-a:latest
+          docker run --rm ghcr.io/superci-benchmarks/arm22-a:latest

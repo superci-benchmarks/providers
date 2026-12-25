@@ -1,0 +1,24 @@
+name: cross
+on: { push: { branches: [arm22] } }
+permissions: {}
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - run: |
+          git clone -q --depth 1 -b v0.60.0 https://github.com/junegunn/fzf w; cd w
+          cat > Dockerfile <<'D'
+          FROM --platform=$BUILDPLATFORM golang:1.26 AS build
+          WORKDIR /src
+          COPY . .
+          ARG TARGETARCH
+          RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -o /app .
+          FROM scratch
+          COPY --from=build /app /app
+          D
+          docker pull -q golang:1.26 >/dev/null
+          for p in linux/amd64 linux/arm64 linux/amd64,linux/arm64; do
+            s=$(date +%s%N); docker buildx build -q --no-cache --platform $p -o type=oci,dest=/tmp/o.tar . >/dev/null; echo "R,cross,go,$p,$(( ($(date +%s%N) - s) / 1000000 )) ms"
+          done
+          docker buildx build -q --platform linux/arm64 -o /tmp/arm . >/dev/null; file /tmp/arm/app
