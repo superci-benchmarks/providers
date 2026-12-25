@@ -1,0 +1,24 @@
+name: ESLint's EMFILE test on the Mac, as it is and with ulimit -n 4096
+on: { push: { branches: [check-e] } }
+permissions: { contents: read }
+jobs:
+  emfile:
+    name: Mac ${{ matrix.try }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { try: [1, 2] } }
+    steps:
+      # the steps of eslint/eslint, .github/workflows/ci.yml, job test_on_node on macOS (December 24, 2026)
+      - uses: actions/checkout@v7
+        with: { repository: eslint/eslint, ref: a317552d1ecd184c5ec85c3feccf66235ac58cc9, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: "lts/*" }
+      - run: npm install
+      - name: As it is, 1
+        run: npm run test:emfile
+      - name: With ulimit -n 4096, 1
+        run: ulimit -n 4096 && npm run test:emfile
+      - name: As it is, 2
+        run: npm run test:emfile
+      - name: With ulimit -n 4096, 2
+        run: ulimit -n 4096 && npm run test:emfile
