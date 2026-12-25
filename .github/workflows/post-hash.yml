@@ -1,0 +1,39 @@
+name: What a cache step reads when the job ends
+on: { push: { branches: [post-hash] } }
+permissions: { contents: read }
+jobs:
+  t:
+    name: ${{ matrix.key }}, ${{ matrix.files }} files, ${{ matrix.try }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [everywhere, without-node_modules, one-file]
+        files: [0, 50000, 200000, 500000]
+        try: [1]
+    steps:
+      - run: echo '{"lockfileVersion":3,"packages":{}}' > package-lock.json; mkdir -p ~/kept; date > ~/kept/a
+      - if: matrix.key == 'everywhere'
+        uses: actions/cache@v5
+        with: { path: ~/kept, key: "post-hash-a-${{ matrix.files }}-${{ hashFiles('**/package-lock.json') }}" }
+      - if: matrix.key == 'without-node_modules'
+        uses: actions/cache@v5
+        with: { path: ~/kept, key: "post-hash-b-${{ matrix.files }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}" }
+      - if: matrix.key == 'one-file'
+        uses: actions/cache@v5
+        with: { path: ~/kept, key: "post-hash-c-${{ matrix.files }}-${{ hashFiles('package-lock.json') }}" }
+      - name: node_modules with ${{ matrix.files }} files
+        env: { N: "${{ matrix.files }}" }
+        run: |
+          python3 - <<'P'
+          import os
+          n=int(os.environ['N']); per=50
+          for p in range(n//per):
+              d=f'node_modules/p{p}/dist/lib'; os.makedirs(d)
+              for i in range(per): open(f'{d}/f{i}.js','w').write('x')
+          P
+          find node_modules -type f 2>/dev/null | wc -l; lscpu | grep 'Model name'
+          sync
+      - name: the same search, by hand
+        run: time find . -name package-lock.json | wc -l
