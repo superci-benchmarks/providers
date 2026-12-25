@@ -1,0 +1,18 @@
+# Builds every Dockerfile once and starts it, to see that all work. Takes no times.
+name: Dry pass
+on:
+  push: { branches: [tips-dry] }
+permissions:
+  contents: read
+jobs:
+  dry:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { app: [next, fastapi, go] } }
+    name: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          for t in $(python3 tips.py --list | awk -F'\t' '$1=="${{ matrix.app }}"{print $2}'); do
+            echo "::group::$t"; python3 tips.py ${{ matrix.app }} "$t" --dry || echo "F $t ended with $?"; echo "::endgroup::"
+          done
