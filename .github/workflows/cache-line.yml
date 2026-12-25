@@ -1,0 +1,108 @@
+# GitHub's own cache example for monorepos (path: '**/node_modules'), tried at one project: how long does it take to pack, and does it come back?
+# The same folders by their names stand beside it. go.sh puts the projects and rounds in and pushes this to a branch cache-line-*.
+name: the cache line
+on:
+  push: { branches: ["cache-line-*"] }
+permissions:
+  contents: read
+  actions: write      # each job takes its two caches away again
+jobs:
+  one:
+    name: ${{ matrix.name }} ${{ matrix.round }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        round: [1]
+        name: ["freeCodeCamp", "openclaw", "deepseek-harness", "react", "n8n", "orca", "vue", "vscode", "tech-interview-handbook", "next.js", "excalidraw", "ui", "pi", "paperclip", "immich", "supabase", "archify", "open-design", "t3code", "gemini-cli", "playwright", "create-react-app", "angular", "material-ui", "tailwindcss", "Understand-Anything", "OmniRoute", "puppeteer", "servers", "storybook", "mermaid", "svelte", "vite", "AFFiNE", "hoppscotch", "codegraph", "nest", "strapi", "freellmapi", "Chart.js", "docusaurus", "context7", "nocodb", "marktext", "astro", "plane"]
+        include:
+          - {"name": "freeCodeCamp", "repo": "freeCodeCamp/freeCodeCamp", "commit": "fc95b2bdd686c9667ebf1261e890185c6d9bdf7f", "node": "26", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "openclaw", "repo": "openclaw/openclaw", "commit": "32943d39dd1271feb6a6cb6779205206ac48b69e", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "deepseek-harness", "repo": "deepseek-ai/deepseek-harness", "commit": "e018ed8b99eca2bef24dcd5299146e4e9ab002c4", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "react", "repo": "react/react", "commit": "599f5cd016e136d27f191af4312be13d20284397", "node": "26.15.1", "install": "yarn install --frozen-lockfile --ignore-scripts --non-interactive"}
+          - {"name": "n8n", "repo": "n8n-io/n8n", "commit": "016154a4823ee08fdef1b15645a889ef2ee80a74", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "orca", "repo": "stablyai/orca", "commit": "fbec7f4c6202d08ea158e381b1002ac724509457", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "vue", "repo": "vuejs/vue", "commit": "9e88707940088cb1f4cd7dd210c9168a50dc347c", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "vscode", "repo": "microsoft/vscode", "commit": "99a3a61ca15f75b41260dbe238204d6b0e458549", "node": "24.23.0", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "tech-interview-handbook", "repo": "yangshun/tech-interview-handbook", "commit": "54acdfaf4024a4b8075af35ca5f1635e33194ad5", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "next.js", "repo": "vercel/next.js", "commit": "217d3f3687a4137794e0b8e67ba0c5ac536ad9b3", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "excalidraw", "repo": "excalidraw/excalidraw", "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "ui", "repo": "shadcn-ui/ui", "commit": "7d685c2bd1f478c9227ccf762c5724d98d15bbcd", "node": "20.5.1", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "pi", "repo": "earendil-works/pi", "commit": "fe821ad34800a8afb3def76b385be0cb31abd4b7", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "paperclip", "repo": "paperclipai/paperclip", "commit": "ade480ca1161062dde36173e37a63b2272a99123", "node": "24.24.0", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "immich", "repo": "immich-app/immich", "commit": "85f70ad871b60e01142c2cb24b626e4c8292b557", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "supabase", "repo": "supabase/supabase", "commit": "98246072d25f51d0f61ce7e229fab00fab4fb0c0", "node": "26.15.1", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "archify", "repo": "tt-a1i/archify", "commit": "f12ba73ab145b6461fd81f23adfa4c603d2d16f8", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "open-design", "repo": "nexu-io/open-design", "commit": "43b970b4769fb848cb8e551e2b03a8d587cf3cfb", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "t3code", "repo": "pingdotgg/t3code", "commit": "5d17be6fdf7f5715a6e226b0bad2822d4b63d69e", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "gemini-cli", "repo": "google-gemini/gemini-cli", "commit": "65067659da4db7a7f354379b7aa118b3cf2b749a", "node": "20", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "playwright", "repo": "microsoft/playwright", "commit": "d1e04e6a123802949452704adbae8126e7f86165", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "create-react-app", "repo": "react/create-react-app", "commit": "6254386531d263688ccfa542d0e628fbc0de0b28", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "angular", "repo": "angular/angular", "commit": "70ea353a47673476d46724308220a7db1747e77d", "node": "24.24.0", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "material-ui", "repo": "mui/material-ui", "commit": "048d5d49f7f98987dd3cf05bb71189ce456469a0", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "tailwindcss", "repo": "tailwindlabs/tailwindcss", "commit": "4a74dde2ee972de7f58548ac6f8b626ffc19f002", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "Understand-Anything", "repo": "KnowifyLab/Understand-Anything", "commit": "865ea118445ac0455f96ad2b2af037663e428c1b", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "OmniRoute", "repo": "cheaper-inference/OmniRoute", "commit": "e46bd2c57b82f51453ffe31d9a48d13c32a608d1", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "puppeteer", "repo": "puppeteer/puppeteer", "commit": "31a9f82ac01c52dd4358849497b5ffb8d1fd821b", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "servers", "repo": "modelcontextprotocol/servers", "commit": "27190e142ff46b7795382ebdb54bff916d751726", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "storybook", "repo": "storybookjs/storybook", "commit": "6d462d75cebc8b5cd281d6315a50a397437de03e", "node": "22.22.3", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "mermaid", "repo": "mermaid-js/mermaid", "commit": "ef22d26f0e006097633e95145c004f625708b6da", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "svelte", "repo": "sveltejs/svelte", "commit": "2185d00b751f361ddbd42311bad75888785100e1", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "vite", "repo": "vitejs/vite", "commit": "744c1c3c6a98234674b51a081467c4c17e16337f", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "AFFiNE", "repo": "toeverything/AFFiNE", "commit": "0d75f0e01067ebd6fd2f84ef8c2626773d916b4e", "node": "22.23.4", "install": "yarn install --immutable --mode=skip-build"}
+          - {"name": "hoppscotch", "repo": "hoppscotch/hoppscotch", "commit": "f690151d3f262c97305f87ddf141c6c39699b21e", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "codegraph", "repo": "colbymchenry/codegraph", "commit": "839577cc72e6166a0ca7f6b5440a68c6edfc4bb6", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "nest", "repo": "nestjs/nest", "commit": "ae947f4d266fce1cc198a70fb145b73a69748d55", "node": "24", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "strapi", "repo": "strapi/strapi", "commit": "7e5b6ac8b3c1f835d63aec1e935b19ab56f21590", "node": "22", "install": "yarn install --immutable --mode=skip-build"}
+          - {"name": "freellmapi", "repo": "tashfeenahmed/freellmapi", "commit": "e7950f788f49bc773ca04916ca0ade78517db491", "node": "22", "install": "npm ci --ignore-scripts --no-audit --no-fund"}
+          - {"name": "Chart.js", "repo": "chartjs/Chart.js", "commit": "75ccd56ecb4f19b4ae28acec85cab66aa189c4d5", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "docusaurus", "repo": "meta/docusaurus", "commit": "a6c9d9316f02af063c25d68faa5e2ef0789d12ba", "node": "26", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "context7", "repo": "upstash/context7", "commit": "3925157a3b3e931f5e8fc8538d2c6ba73568f2b8", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "nocodb", "repo": "nocodb/nocodb", "commit": "bdf95372eccb04f77fcba61dc44765f5aa53dec2", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "marktext", "repo": "marktext/marktext", "commit": "b35418715b83cc1f83b66014a1d12c52886966fb", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "astro", "repo": "withastro/astro", "commit": "828cedfc8053dff8adc671cd2b62734de5cfa228", "node": "26.15.0", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "plane", "repo": "makeplane/plane", "commit": "6f1405541db8882ba343e8cf428ad1f56568735c", "node": "24", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0", ONE: "example-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}", TWO: "by-name-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}" }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: "${{ matrix.repo }}", ref: "${{ matrix.commit }}" }
+      - uses: actions/setup-node@v6
+        with: { node-version: "${{ matrix.node }}", package-manager-cache: false }
+      - name: install
+        run: corepack enable && ${{ matrix.install }}
+      - name: the folders by name
+        id: was
+        shell: python
+        run: |
+          import collections, os, subprocess
+          tops = [l[2:] for l in subprocess.run(['find', '.', '-name', 'node_modules', '-prune'], capture_output=True, text=True).stdout.split('\n') if l]
+          up = lambda p: os.path.dirname(os.path.dirname(p)); many = collections.Counter(up(p) for p in tops if '/' in p)
+          names = sorted({(up(p) + '/' if up(p) else '') + '*/node_modules' if '/' in p and many[up(p)] > 2 else p for p in tops}, key=lambda n: (n.count('/'), n))
+          files = subprocess.run("find . -path '*/node_modules/*' | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
+          open(os.environ['GITHUB_OUTPUT'], 'a').write(f'files={files}\nnames<<END\n' + '\n'.join(names) + '\nEND\n')
+          print('NAMES', len(tops), 'folders:', ' '.join(names))
+      - name: pack as in the example
+        id: packed
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        timeout-minutes: 20
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - name: pack by name
+        uses: actions/cache/save@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - run: find . -name node_modules -prune -exec rm -rf {} +
+      - name: unpack as in the example
+        id: one
+        uses: actions/cache/restore@v6
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - run: echo "LINE example packed=${{ steps.packed.outcome }} hit=${{ steps.one.outputs.cache-hit }} files=$(find . -path '*/node_modules/*' | wc -l) of=${{ steps.was.outputs.files }}"; find . -name node_modules -prune -exec rm -rf {} +
+      - name: unpack by name
+        id: two
+        uses: actions/cache/restore@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - run: echo "LINE by-name packed=success hit=${{ steps.two.outputs.cache-hit }} files=$(find . -path '*/node_modules/*' | wc -l) of=${{ steps.was.outputs.files }}"
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: for k in "$ONE" "$TWO"; do gh cache delete "$k" || true; done
