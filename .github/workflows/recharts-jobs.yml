@@ -1,0 +1,49 @@
+name: recharts jobs
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: types
+        run: 'node_modules/.bin/tsc --noEmit -p test/tsconfig.json'
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: lint
+        run: 'node_modules/.bin/eslint src test storybook'
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: format
+        run: 'node_modules/.bin/prettier . ''!eslint-suppressions.json'' --check'
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: test
+        run: 'node_modules/.bin/vitest run --config vitest.config.mts --project ''unit:lib'''
