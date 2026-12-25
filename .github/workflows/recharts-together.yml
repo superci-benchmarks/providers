@@ -1,0 +1,55 @@
+name: recharts together
+on: { push: { branches: ["shapes-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with:
+          path: |
+            node_modules
+            www/node_modules
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('package-lock.json') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - parallel:
+          - name: types
+            run: 'bun check --no-script -p test/tsconfig.json --no-pretty'
+          - name: lint
+            run: 'bun lint --no-script src test storybook'
+          - name: format
+            run: 'node_modules/.bin/prettier . ''!eslint-suppressions.json'' --check'
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: recharts/recharts, ref: 4fcb59c8d366b975044a12ccdba2188d3cae1c00 }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/cache@v5
+        id: kept
+        with:
+          path: |
+            node_modules
+            www/node_modules
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('package-lock.json') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+      - name: test
+        run: 'node_modules/.bin/vitest run --config vitest.config.mts --project ''unit:lib'' --shard=${{ matrix.n }}/3'
