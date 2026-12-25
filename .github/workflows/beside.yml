@@ -1,0 +1,37 @@
+name: beside
+on: { push: { branches: [databases] } }
+permissions: { contents: read }
+jobs:
+  before:
+    runs-on: ubuntu-24.04
+    strategy: { matrix: { try: [1, 2, 3, 4, 5] } }
+    services:
+      db:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: x }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - run: npm init -y && npm install --ignore-scripts --no-audit --no-fund next@15 react@19 react-dom@19 typescript@5 eslint@9 jest@30 vite@7 tailwindcss@4
+      - name: ask
+        run: PGPASSWORD=x psql -h 127.0.0.1 -U postgres -c 'select 1'
+  beside:
+    runs-on: ubuntu-24.04
+    strategy: { matrix: { try: [1, 2, 3, 4, 5] } }
+    steps:
+      - id: db
+        background: true
+        run: |
+          docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=x postgres:18
+          timeout 90 bash -c 'until docker exec db pg_isready -h 127.0.0.1; do sleep .2; done'
+      - run: npm init -y && npm install --ignore-scripts --no-audit --no-fund next@15 react@19 react-dom@19 typescript@5 eslint@9 jest@30 vite@7 tailwindcss@4
+      - wait: db
+      - name: ask
+        run: PGPASSWORD=x psql -h 127.0.0.1 -U postgres -c 'select 1'
+  table:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy: { fail-fast: false, matrix: { try: [1, 2] } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash trial.sh
