@@ -1,0 +1,102 @@
+# What one push spends on node_modules in a monorepo, four ways, on one machine: nothing kept | GitHub's own cache example (path: '**/node_modules') |
+# the downloads kept (what `cache: pnpm` in setup-node does) | the same folders by their names. go.sh puts the projects and rounds in and pushes this to a branch cache-line-*.
+# The first push installs and packs each cache once. Then everything is taken away and the second push is played for each way: get the cache, install if the
+# action doesn't call it a hit, and pack again if it would. Times are GitHub's own for each step.
+name: the cache line
+on:
+  push: { branches: ["cache-line-*"] }
+permissions:
+  contents: read
+  actions: write      # each job takes its three caches away again
+jobs:
+  one:
+    name: ${{ matrix.name }} ${{ matrix.round }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 10      # three caches a job: more at once would pass the 10 GB a repository may keep, and GitHub would drop some
+      matrix:
+        round: [1]
+        name: ["next.js", "vite", "Chart.js"]
+        include:
+          - {"name": "next.js", "repo": "vercel/next.js", "commit": "217d3f3687a4137794e0b8e67ba0c5ac536ad9b3", "node": "24", "tool": "corepack enable && pnpm --version", "store": "pnpm store path", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "vite", "repo": "vitejs/vite", "commit": "744c1c3c6a98234674b51a081467c4c17e16337f", "node": "24", "tool": "corepack enable && pnpm --version", "store": "pnpm store path", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+          - {"name": "Chart.js", "repo": "chartjs/Chart.js", "commit": "75ccd56ecb4f19b4ae28acec85cab66aa189c4d5", "node": "24", "tool": "corepack enable && pnpm --version", "store": "pnpm store path", "install": "pnpm install --frozen-lockfile --ignore-scripts"}
+    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0", ONE: "example-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}", TWO: "by-name-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}", THREE: "downloads-${{ matrix.name }}-${{ matrix.round }}-${{ github.run_id }}" }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: "${{ matrix.repo }}", ref: "${{ matrix.commit }}" }
+      - uses: actions/setup-node@v6
+        with: { node-version: "${{ matrix.node }}", package-manager-cache: false }
+      - name: the package manager
+        run: ${{ matrix.tool }}
+      - name: install
+        run: ${{ matrix.install }}
+      - name: the folders by name
+        id: was
+        shell: python
+        env: { STORE: "${{ matrix.store }}" }
+        run: |
+          import collections, os, subprocess
+          sh = lambda c: subprocess.run(c, shell=True, capture_output=True, text=True, env=dict(os.environ, LC_ALL='C')).stdout
+          ours = {l.split('node_modules/')[0] + 'node_modules' for l in sh("git ls-files | grep 'node_modules/'").split('\n') if l}      # some projects keep such folders in git, for their tests: they come with the checkout
+          tops = [l[2:] for l in sh("find . -name node_modules -prune").split('\n') if l and l[2:] not in ours]
+          up = lambda p: os.path.dirname(os.path.dirname(p)); many = collections.Counter(up(p) for p in tops if '/' in p)
+          names = sorted({(up(p) + '/' if up(p) else '') + '*/node_modules' if '/' in p and many[up(p)] > 2 else p for p in tops}, key=lambda n: (n.count('/'), n))
+          tmp = os.environ['RUNNER_TEMP']; sh(f"find . -path '*/node_modules/*' | sort > {tmp}/was.txt"); files = sum(1 for _ in open(f'{tmp}/was.txt', errors='replace'))
+          store = os.path.expanduser(sh(os.environ['STORE']).strip().split('\n')[-1]); assert store.startswith('/') and len(store) > 8, store
+          open(f'{tmp}/missing.sh', 'w').write(f"find . -path '*/node_modules/*' | LC_ALL=C sort | LC_ALL=C comm -23 {tmp}/was.txt - > {tmp}/missing.txt; echo $(wc -l < {tmp}/missing.txt)\n")
+          open(f'{tmp}/away.sh', 'w').write(f"find . -name node_modules -prune -exec rm -rf {{}} +; rm -rf '{store}'; git checkout -q -- .\n")
+          open(os.environ['GITHUB_OUTPUT'], 'a').write(f'files={files}\nstore={store}\nnames<<END\n' + '\n'.join(names) + '\nEND\n')
+          print('NAMES', len(tops), 'folders:', ' '.join(names)); print('STORE', store); print('IN GIT', len(ours))
+      - name: first pack, as in the example
+        id: packed
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        timeout-minutes: 20
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - name: first pack, by name
+        uses: actions/cache/save@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - name: first pack, the downloads
+        uses: actions/cache/save@v6
+        with: { path: "${{ steps.was.outputs.store }}", key: "${{ env.THREE }}" }
+      - run: bash "$RUNNER_TEMP/away.sh"
+
+      - name: get it, as in the example
+        id: one
+        uses: actions/cache/restore@v6
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - run: echo "LINE example packed=${{ steps.packed.outcome }} hit=${{ steps.one.outputs.cache-hit }} missing=$(bash "$RUNNER_TEMP/missing.sh") of=${{ steps.was.outputs.files }}"; head -3 "$RUNNER_TEMP/missing.txt" | sed 's/^/MISSING /'
+      - name: install after it
+        if: steps.one.outputs.cache-hit != 'true'
+        run: ${{ matrix.install }}
+      - run: echo "LINE example-after missing=$(bash "$RUNNER_TEMP/missing.sh") of=${{ steps.was.outputs.files }}"
+      - name: pack it again
+        id: again
+        if: steps.one.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        timeout-minutes: 20
+        with: { path: "**/node_modules", key: "${{ env.ONE }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "LINE example-again packed=${{ steps.again.outcome }}"; bash "$RUNNER_TEMP/away.sh"; gh cache delete "$ONE" -R "$GITHUB_REPOSITORY" || true
+
+      - name: get the downloads
+        id: three
+        uses: actions/cache/restore@v6
+        with: { path: "${{ steps.was.outputs.store }}", key: "${{ env.THREE }}" }
+      - name: install from the downloads
+        run: ${{ matrix.install }}
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "LINE downloads hit=${{ steps.three.outputs.cache-hit }} missing=$(bash "$RUNNER_TEMP/missing.sh") of=${{ steps.was.outputs.files }}"; head -3 "$RUNNER_TEMP/missing.txt" | sed 's/^/MISSING /'; bash "$RUNNER_TEMP/away.sh"; gh cache delete "$THREE" -R "$GITHUB_REPOSITORY" || true
+
+      - name: get them by name
+        id: two
+        uses: actions/cache/restore@v6
+        with: { path: "${{ steps.was.outputs.names }}", key: "${{ env.TWO }}" }
+      - run: echo "LINE by-name hit=${{ steps.two.outputs.cache-hit }} missing=$(bash "$RUNNER_TEMP/missing.sh") of=${{ steps.was.outputs.files }}"
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: for k in "$ONE" "$TWO" "$THREE"; do gh cache delete "$k" 2> /dev/null || true; done
