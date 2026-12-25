@@ -1,0 +1,85 @@
+# One push of a real project with the line, as anybody would write it, and the same with the folders by name: for picture 2.
+# "first" fills the cache, "push" is the next push. Started by a push to a branch one-push-*. Free, on public machines, some ten minutes.
+name: One push
+on: { push: { branches: ["one-push-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Cache node_modules
+        uses: actions/cache@v6
+        with:
+          path: '**/node_modules'
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node_modules/.bin/vitest run
+  push:
+    needs: first
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Cache node_modules
+        uses: actions/cache@v6
+        with:
+          path: '**/node_modules'
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node_modules/.bin/vitest run
+  named-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Cache node_modules
+        id: kept
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            excalidraw-app/node_modules
+          key: folders-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: echo "FILES $(find . -path '*/node_modules/*' | wc -l)"
+  named-push:
+    needs: named-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Cache node_modules
+        id: kept
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            excalidraw-app/node_modules
+          key: folders-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: echo "FILES $(find . -path '*/node_modules/*' | wc -l)"
