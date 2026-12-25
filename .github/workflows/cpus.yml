@@ -1,0 +1,115 @@
+name: CPUs used
+# How many of a runner's four processors does each everyday tool keep busy, as it comes and with the flag that wakes the rest? A trial, once.
+on: { push: { branches: [cpus] } }
+permissions: { contents: read }
+env: { CI: true, NEXT_TELEMETRY_DISABLED: 1 }
+jobs:
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: chmod +x use.sh; nproc; lscpu | grep -E 'Model name|Thread'
+      - run: git clone -q --depth 1 -b v0.18.1 https://github.com/excalidraw/excalidraw && cd excalidraw && ../use.sh "yarn 1 install, cold" "yarn install --frozen-lockfile"
+      - run: |
+          cd excalidraw; u=../use.sh
+          $u "tsc" "npx tsc --noEmit"; $u "tsc again" "npx tsc --noEmit"
+          npm i -g @typescript/native-preview >/dev/null 2>&1; $u "tsgo (native TypeScript)" "tsgo --noEmit"
+          $u "prettier" "npx prettier --check '**/*.{ts,tsx,css,json,md}'"
+          $u "eslint (excalidraw)" "npx eslint --ext .js,.ts,.tsx ."
+          npm i -g @biomejs/biome oxlint >/dev/null 2>&1; $u "biome lint" "biome lint . --max-diagnostics=1"; $u "oxlint" "oxlint --silent"
+          $u "vitest" "npx vitest run --reporter=dot"; $u "vitest, no isolation" "npx vitest run --reporter=dot --no-isolate"
+          $u "vite build" "cd excalidraw-app && npx vite build"
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 https://github.com/eslint/eslint; cd eslint; npm i --silent >/dev/null 2>&1; u=../use.sh
+          $u "eslint" "node bin/eslint.js ."; $u "eslint --concurrency=auto" "node bin/eslint.js --concurrency=auto ."; $u "eslint --concurrency=4" "node bin/eslint.js --concurrency=4 ."
+          $u "eslint again" "node bin/eslint.js ."
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 -b v19.3.1 https://github.com/facebook/react; cd react; u=../use.sh; $u "yarn install (react)" "yarn install --frozen-lockfile"
+          $u "jest" "yarn -s test --ci --shard=1/5"; $u "jest again" "yarn -s test --ci --shard=1/5"; $u "jest --maxWorkers=100%" "yarn -s test --ci --shard=1/5 --maxWorkers=100%"; $u "jest --runInBand" "yarn -s test --ci --shard=1/5 --runInBand"
+        continue-on-error: true
+      - run: |
+          mkdir pw && cd pw && npm init -y >/dev/null && npm i --silent @playwright/test >/dev/null 2>&1; ../use.sh "playwright install chromium" "npx playwright install --with-deps chromium"
+          mkdir tests; for i in $(seq 24); do cat > tests/t$i.spec.ts <<T
+          import { test, expect } from '@playwright/test'
+          test('adds $i', async ({ page }) => { await page.setContent('<ul id=l></ul><button onclick="for(let i=0;i<2000;i++){const x=document.createElement(\'li\');x.textContent=i;l.append(x)}">go</button>'); for (let k = 0; k < 5; k++) { await page.click('button'); await expect(page.locator('li')).toHaveCount(2000 * (k + 1)) } })
+          T
+          done
+          ../use.sh "playwright test --workers=1 (its CI template)" "npx playwright test --workers=1 --reporter=dot"; ../use.sh "playwright test" "npx playwright test --reporter=dot"; ../use.sh "playwright test --workers=4" "npx playwright test --workers=4 --reporter=dot"
+        continue-on-error: true
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: chmod +x use.sh; nproc; lscpu | grep -E 'Model name|Thread'
+      - run: |
+          git clone -q --depth 1 https://github.com/networkx/networkx; cd networkx; u=../use.sh; pip install -q -e '.[default,test]' pytest-xdist mypy ruff black pylint coverage types-setuptools 2>&1 | tail -1
+          $u "pytest" "python -m pytest -q networkx"; $u "pytest -n 4" "python -m pytest -q -n 4 networkx"; $u "pytest -n auto" "python -m pytest -q -n auto networkx"; $u "pytest again" "python -m pytest -q networkx"
+          $u "pytest with coverage" "python -m coverage run -m pytest -q networkx"
+          $u "mypy, cold" "mypy --cache-dir=/tmp/m1 networkx"; $u "mypy, warm" "mypy --cache-dir=/tmp/m1 networkx"; $u "ruff" "ruff check --no-cache . "; $u "black" "BLACK_CACHE_DIR=/tmp/b1 black --check networkx"
+          $u "pylint (one folder)" "pylint --disable=all --enable=E networkx/algorithms/flow networkx/algorithms/isomorphism"; $u "pylint -j 0" "pylint -j 0 --disable=all --enable=E networkx/algorithms/flow networkx/algorithms/isomorphism"
+        continue-on-error: true
+      - run: |
+          u=./use.sh; $u "pip install" "pip download -q --no-cache-dir -d /tmp/w pandas scikit-learn matplotlib django boto3 && python -m venv /tmp/v && /tmp/v/bin/pip install -q --no-index --find-links /tmp/w pandas scikit-learn matplotlib django boto3"
+          pip install -q uv; $u "uv pip install, cold" "uv venv -q /tmp/v2 && VIRTUAL_ENV=/tmp/v2 uv pip install -q --no-cache pandas scikit-learn matplotlib django boto3"
+          git clone -q --depth 1 -b 6.1.4 https://github.com/django/django || git clone -q --depth 1 https://github.com/django/django; cd django; pip install -q -e . -r tests/requirements/py3.txt 2>&1 | tail -1
+          cd tests; ../../use.sh "django runtests (parallel by default)" "python runtests.py admin_views auth_tests queries forms_tests migrations"; ../../use.sh "django runtests --parallel=1" "python runtests.py --parallel=1 admin_views auth_tests queries forms_tests migrations"
+        continue-on-error: true
+  built:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26', cache: false }
+      - run: chmod +x use.sh; nproc; lscpu | grep -E 'Model name|Thread'
+      - run: |
+          git clone -q --depth 1 -b 16.0.0 https://github.com/BurntSushi/ripgrep || git clone -q --depth 1 https://github.com/BurntSushi/ripgrep; cd ripgrep; cargo fetch -q; u=../use.sh
+          $u "cargo build --release" "cargo build -q --release"; $u "cargo clippy" "cargo clippy -q"; $u "cargo test" "cargo test -q --workspace"; $u "cargo test again" "cargo test -q --workspace"
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 https://github.com/redis/redis; cd redis; u=../use.sh; $u "make" "make MALLOC=libc"; make distclean >/dev/null 2>&1; $u "make -j4" "make -j4 MALLOC=libc"
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 https://github.com/gohugoio/hugo; cd hugo; go mod download; u=../use.sh
+          $u "go build, cold" "go build -o /tmp/hugo ."; $u "go vet" "go vet ./..."; $u "go test (one folder tree)" "go test ./resources/... ./tpl/..."; $u "go test -p 1" "go test -count=1 -p 1 ./resources/... ./tpl/..."
+          $u "golangci-lint" "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /tmp >/dev/null 2>&1; /tmp/golangci-lint run --timeout 8m ./resources/... "
+        continue-on-error: true
+      - run: |
+          head -c 1500000000 /dev/zero | openssl enc -aes-128-ctr -k x -pbkdf2 2>/dev/null | base64 -w0 | head -c 1000000000 > /tmp/blob; u=./use.sh
+          $u "gzip 1 GB" "gzip -kf /tmp/blob"; sudo apt-get install -y -qq pigz >/dev/null 2>&1; $u "pigz 1 GB" "pigz -kf /tmp/blob"; $u "zstd 1 GB" "zstd -qf /tmp/blob"; $u "zstd -T0 1 GB" "zstd -T0 -qf /tmp/blob"; $u "xz (100 MB)" "head -c 100000000 /tmp/blob | xz -3 >/tmp/x"; $u "sha256sum 1 GB" "sha256sum /tmp/blob"
+          $u "apt-get install" "sudo apt-get install -y -qq libvips-dev"; $u "docker pull node:24" "docker pull -q node:24"
+          printf 'FROM node:24\nRUN npm init -y >/dev/null && npm i --silent next react react-dom webpack typescript eslint\nCOPY use.sh /\nRUN find /node_modules -type f | wc -l\n' > /tmp/Dockerfile; $u "docker build (npm install inside)" "docker build -q -f /tmp/Dockerfile ."
+        continue-on-error: true
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: chmod +x use.sh; nproc; lscpu | grep -E 'Model name|Thread'
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          git clone -q --depth 1 https://github.com/spring-projects/spring-petclinic; cd spring-petclinic; u=../use.sh; ./mvnw -q -B dependency:go-offline >/dev/null 2>&1; ./mvnw -q -B package -DskipTests >/dev/null 2>&1; 
+          $u "mvn package (petclinic)" "./mvnw -q -B clean package -Dtest='!*IntegrationTests' -Dsurefire.failIfNoSpecifiedTests=false"
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 https://github.com/square/okio || true; cd okio; u=../use.sh; ./gradlew -q --no-daemon help >/dev/null 2>&1
+          $u "gradle test, one after another" "./gradlew -q --no-daemon --no-build-cache --no-parallel :okio:jvmTest"; ./gradlew -q clean >/dev/null 2>&1; $u "gradle test --parallel" "./gradlew -q --no-daemon --no-build-cache --parallel :okio:jvmTest"
+        continue-on-error: true
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.4' }
+      - run: |
+          git clone -q --depth 1 https://github.com/rubocop/rubocop; cd rubocop; u=../use.sh; $u "bundle install" "bundle install --quiet"; $u "bundle install --jobs 4 again" "rm -rf vendor && bundle config set --local path vendor && bundle install --quiet --jobs 4"
+          $u "rubocop" "bundle exec rubocop --cache false"; $u "rubocop --no-parallel" "bundle exec rubocop --cache false --no-parallel"; $u "rspec" "bundle exec rspec spec/rubocop/cop/style"
+        continue-on-error: true
+      - run: |
+          git clone -q --depth 1 https://github.com/composer/composer; cd composer; u=../use.sh; $u "composer install" "composer install -q --no-interaction"; $u "phpunit" "vendor/bin/simple-phpunit --exclude-group network tests/Composer/Test/DependencyResolver tests/Composer/Test/Package"; $u "phpstan" "composer phpstan-setup -q; vendor/bin/phpstan analyse --no-progress --memory-limit=2G || true"
+        continue-on-error: true
