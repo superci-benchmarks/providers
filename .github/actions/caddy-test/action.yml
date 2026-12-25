@@ -4,6 +4,7 @@ inputs:
   say: { description: written in front of the result, required: true }
   change: { description: a number written into one file before the build, required: false, default: '' }
   build: { description: 'no leaves out the build before the tests', required: false, default: 'yes' }
+  flags: { description: flags of go test, required: false, default: '-coverprofile=cover-profile.out -short -race' }
 runs:
   using: composite
   steps:
@@ -13,6 +14,7 @@ runs:
         SAY: ${{ inputs.say }}
         CHANGE: ${{ inputs.change }}
         BUILD: ${{ inputs.build }}
+        FLAGS: ${{ inputs.flags }}
         GOFLAGS: '-tags=nobadger,nomysql,nopgx'
       run: |
         case "$RUNNER_OS" in
@@ -38,7 +40,7 @@ runs:
         if [ "$BUILD" = yes ]; then ( cd cmd/caddy && ./caddy start && ./caddy stop ); fi
 
         SECONDS=0; status=0
-        GODEBUG=http2xconnect=1 go test -debug-actiongraph="$GOTRIAL/tests.json" -coverprofile="cover-profile.out" -short -race ./... 2>&1 | tee "$GOTRIAL/tests.txt" || status=$?
+        GODEBUG=http2xconnect=1 go test -debug-actiongraph="$GOTRIAL/tests.json" $FLAGS ./... 2>&1 | tee "$GOTRIAL/tests.txt" || status=$?
         tests=$SECONDS
 
         set -- $(count "$GOTRIAL/build.json") $(count "$GOTRIAL/tests.json")
