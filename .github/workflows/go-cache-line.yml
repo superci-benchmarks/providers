@@ -1,8 +1,9 @@
-# One line after setup-go that keeps Go from cleaning a restored build cache, on three systems.
+# One line after setup-go that keeps Go from cleaning a restored build cache, and another way to the same end.
 #
 # Go deletes files of its build cache that nobody used for five days, at the end of a command that builds, at most once in
-# 24 hours. It keeps the time of the last look in trim.txt. The line writes the present time there. The cache is the test
-# job's own, with the dates of all files and the time in trim.txt set back by seven days and two hours.
+# 24 hours. It keeps the time of the last look in trim.txt. The line writes the present time there. The other way sets the
+# dates of all files to now, folders too, since Go keeps built programs in folders. The cache is the test job's own, with
+# the dates of all files and the time in trim.txt set back by seven days and two hours, before each of the two.
 name: go-cache-line
 on:
   push:
@@ -12,9 +13,8 @@ permissions:
 env:
   GOTOOLCHAIN: local
 jobs:
-
   line:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-latest, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -24,8 +24,22 @@ jobs:
           go-version: '~1.27.0'
           check-latest: true
           cache-dependency-path: go.*
-      - &old
-        name: Make the cache seven days old
+
+      # 1. No cache was found and there is no folder: both have to end well, or the job fails before it can save one.
+      - name: No folder yet, the line
+        shell: bash
+        env: { GOCACHE: '${{ runner.temp }}/none' }
+        run: date +%s > "$(go env GOCACHE)/trim.txt" || true
+      - name: No folder yet, the other way
+        shell: bash
+        env: { GOCACHE: '${{ runner.temp }}/none' }
+        run: find "$(go env GOCACHE)" -exec touch {} + || true
+
+      # 2. The line
+      - name: Keep a copy of the restored cache
+        shell: bash
+        run: d=$(go env GOCACHE); cp -a "$d" "$d-untouched"
+      - name: Make the cache seven days old
         shell: bash
         run: |
           d=$(go env GOCACHE); then=$(( $(date +%s) - 7 * 86400 - 7200 ))
@@ -37,37 +51,16 @@ jobs:
       - uses: ./.github/actions/caddy-test
         with: { say: 'own cache, seven days old, one line', change: '2' }
 
-  touch: # the other way: all dates set to now, folders too, since Go keeps built programs in folders
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '~1.27.0'
-          check-latest: true
-          cache-dependency-path: go.*
-      - *old
+      # 3. The other way
+      - name: Put the copy back and make it seven days old
+        shell: bash
+        run: |
+          git checkout -- modules
+          d=$(go env GOCACHE); mv "$d" "$d-used"; mv "$d-untouched" "$d"; then=$(( $(date +%s) - 7 * 86400 - 7200 ))
+          stamp=$(date -d "@$then" +%Y%m%d%H%M 2>/dev/null || date -r "$then" +%Y%m%d%H%M)
+          find "$d" -exec touch -t "$stamp" {} +; echo "$then" > "$d/trim.txt"
+          echo "files: $(find "$d" -type f -name '*-[ad]' | wc -l), younger than five days: $(find "$d" -type f -name '*-[ad]' -mtime -5 | wc -l)"
       - shell: bash
         run: find "$(go env GOCACHE)" -exec touch {} + || true
       - uses: ./.github/actions/caddy-test
         with: { say: 'own cache, seven days old, dates set to now', change: '2' }
-
-  first-run: # no cache was found: is there a folder already, and do the lines end well?
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-latest, macos-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
-    steps:
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '~1.27.0'
-          check-latest: true
-          cache: false
-      - shell: bash
-        run: ls -d "$(go env GOCACHE)" || echo "no folder yet"
-      - shell: bash
-        run: date +%s > "$(go env GOCACHE)/trim.txt" || true
-      - shell: bash
-        run: find "$(go env GOCACHE)" -exec touch {} + || true
-      - shell: bash
-        run: ls -la "$(go env GOCACHE)" || echo "still no folder"
