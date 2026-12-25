@@ -1,0 +1,42 @@
+name: shaky
+on: { push: { branches: ["shaky-*"] } }
+permissions: { contents: read }
+env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0" }
+jobs:
+  t:
+    name: ${{ matrix.way }} ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        way: [third-installed, third-kept, whole]
+        n: [1, 2, 3, 4, 5, 6]
+        exclude: [{ way: whole, n: 5 }, { way: whole, n: 6 }]
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: excalidraw/excalidraw, ref: c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c }
+      - name: five files change
+        run: git ls-files '*.ts' '*.tsx' '*.js' | grep -v '\.d\.ts$' | awk 'NR%37==1' | head -5 | while read -r f; do echo "// $GITHUB_RUN_ID" >> "$f"; done
+      - run: corepack enable pnpm
+      - if: matrix.way != 'third-kept'
+        uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - if: matrix.way == 'third-kept'
+        uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - if: matrix.way == 'third-kept'
+        uses: actions/cache@v6
+        id: kept
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            excalidraw-app/node_modules
+          key: node_modules-${{ runner.os }}-24-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: test
+        run: node_modules/.bin/vitest run ${{ matrix.way != 'whole' && '--shard=2/3' || '' }}
