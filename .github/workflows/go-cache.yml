@@ -1,0 +1,86 @@
+# A copy of github.com/caddyserver/caddy (Apache-2.0) at 5d7ae8cad6598afddddab8fe68dcae058d67b0d6, without its workflows.
+# The question: how long does its test job take with the cache another job saved, with a cache of its own, and with none?
+# To repeat it: put this branch into a repository of yours, under the same name. About 35 minutes, $0 in a public repository.
+# On December 25, 2026 it ran in three parts, runs 51729291361, 51730874337 and 51732698245: the same jobs, spread over them.
+name: go-cache
+on:
+  push:
+    branches: [go-cache]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+
+  lint: # Caddy's lint job. setup-go saves the cache under its usual name.
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27'
+          check-latest: true
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: latest
+          args: --timeout 10m
+
+  save: # Caddy's test job with one line more. It saves a cache of its own.
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - uses: ./.github/actions/caddy-test
+        with: { say: saves its own }
+
+  lints: # the test job as it is today: it finds the cache the lint job saved
+    needs: [lint, save]
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest], try: [1, 2, 3] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'lint cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+
+  own: # the test job with the line: it finds its own cache
+    needs: [lint, save]
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest], try: [1, 2, 3] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+
+  none: # the test job without a cache
+    needs: [lint, save]
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest], try: [1, 2, 3] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache: false
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'no cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }

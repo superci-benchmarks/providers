@@ -4,6 +4,8 @@
 # 24 hours. It keeps the time of the last look in trim.txt. The line writes the present time there. The other way sets the
 # dates of all files to now, folders too, since Go keeps built programs in folders. The cache is the test job's own, with
 # the dates of all files and the time in trim.txt set back by seven days and two hours, before each of the two.
+# Ran on December 25, 2026 as runs 51741783867 (Linux and Windows) and 51741783921 (Mac).
+# It finds the caches that go-cache.yml and go-cache-age.yml saved: run those first.
 name: go-cache-line
 on:
   push:
@@ -14,7 +16,7 @@ env:
   GOTOOLCHAIN: local
 jobs:
   line:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-latest, macos-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

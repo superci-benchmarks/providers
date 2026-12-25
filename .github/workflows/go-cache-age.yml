@@ -1,0 +1,193 @@
+# Caddy's test job with a build cache of its own, by the age of that cache.
+#
+# setup-go saves a cache once for each go.mod, so the files in it get older every day. Go deletes files of its build cache
+# that nobody used for five days (and one hour). It looks at the end of a command that builds, at most once in 24 hours, and
+# keeps the time of the last look in trim.txt (Trim in src/cmd/go/internal/cache/cache.go). Here every age starts from an
+# untouched copy of the restored folder, with the dates of all files and the time in trim.txt set back.
+# Ran on December 25, 2026 as run 51738111719.
+name: go-cache-age
+on:
+  push:
+    branches: [go-cache]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+
+  save: # saves the cache that the three jobs below find, as a run on the main branch does
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'the run that saves' }
+
+  ages: # whole days plus two hours: "5" is five days and two hours, past the limit on purpose. 7a and 7b: seven days and a line
+    needs: save
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { try: 1, ages: '0 1 2 3 4 5 6 7 13 14 7a 7b' }
+          - { try: 2, ages: '7b 7a 14 13 7 6 5 4 3 2 1 0' }
+          - { try: 3, ages: '4 14 2 7a 6 0 13 3 7b 5 1 7' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - name: The steps of the test job at each age
+        shell: bash
+        env:
+          AGES: ${{ matrix.ages }}
+          TRY: ${{ matrix.try }}
+          GOFLAGS: '-tags=nobadger,nomysql,nopgx'
+        run: |
+          cpu=$(lscpu | sed -n 's/^Model name: *//p'); go version; nproc
+          d=$(go env GOCACHE); untouched="$RUNNER_TEMP/untouched"; t="$RUNNER_TEMP"
+          files() { find "$d" -type f -name '*-[ad]' | wc -l; }
+          ms() { echo $(( $(date +%s%N) / 1000000 )); }
+          # packages compiled and packages taken from the cache, from Go's own list of actions
+          count() { jq -r '[.[]|select(.Mode=="build" and (.Package//"")!="")] | map(select((.Cmd//[])|any(test("/compile ")))) as $c | "\($c|length) \(length-($c|length))"' "$1"; }
+          echo "restored: $(files) files, $(du -sm "$d" | cut -f1) MB, dated $(find "$d" -type f -name '*-[ad]' -printf '%TY-%Tm-%Td %TH:%TM\n' | sort | sed -n '1p;$p' | paste -sd, -), last cleaned $(date -u -d "@$(cat "$d/trim.txt")" +%FT%TZ), now $(date -u +%FT%TZ)"
+          cp -a "$d" "$untouched"
+          # one ordinary file changed after the cache was saved, as in a pull request
+          printf '\nfunc changedAfterTheCacheWasSaved() int { return 1 }\n' >> modules/caddyhttp/reverseproxy/reverseproxy.go
+          for age in $AGES; do
+            days=${age%[ab]}
+            rsync -a --delete "$untouched/" "$d/"; then=$(( $(date +%s) - days * 86400 - 7200 ))
+            find "$d" -exec touch -d "@$then" {} +; echo "$then" > "$d/trim.txt"; sync
+            before=$(files); a=$(ms)
+            case $age in
+              *a) d=$(go env GOCACHE); mkdir -p "$d"; date +%s > "$d/trim.txt" ;;
+              *b) find "$(go env GOCACHE)" -type f -exec touch {} + ;;
+            esac
+            b=$(ms)
+            go get -v -t -d ./... > "$t/get.txt" 2>&1
+            c=$(ms)
+            ( cd cmd/caddy && CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -v -debug-actiongraph="$t/build.json" ) > "$t/build.txt" 2>&1
+            e=$(ms); left=$(files)
+            ( cd cmd/caddy && ./caddy start && ./caddy stop ) > "$t/start.txt" 2>&1
+            f=$(ms); status=0
+            GODEBUG=http2xconnect=1 go test -debug-actiongraph="$t/tests.json" -coverprofile=cover-profile.out -short -race ./... > "$t/tests.txt" 2>&1 || status=$?
+            g=$(ms)
+            set -- $(count "$t/build.json") $(count "$t/tests.json")
+            echo "AGE $age | try $TRY | $cpu | line $((b-a)) ms | get $((c-b)) ms | build $((e-c)) ms, compiled $1, kept $2 | files before $before, after the build $left, at the end $(files) | tests $((g-f)) ms, compiled $3, kept $4 | test packages run $(grep -E '^ok ' "$t/tests.txt" | grep -vc '(cached)' || true), cached $(grep -c '(cached)' "$t/tests.txt" || true), failed $(grep -cE '^FAIL\s+\S+\s+[0-9.]+s' "$t/tests.txt" || true) | status $status"
+            [ "$status" = 0 ] || grep -vE '^ok |no test files|coverage: 0.0%' "$t/tests.txt" | tail -40
+          done
+
+  commands: # the same for other pairs of commands: a folder filled by the pair itself, then used fresh and at seven days
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'tests', first: '', second: 'go test -short' }
+          - { name: 'tests with coverage', first: '', second: 'go test -short -coverprofile=cover-profile.out' }
+          - { name: 'build, tests', first: 'go build', second: 'go test -short' }
+          - { name: 'vet, tests', first: 'go vet', second: 'go test -short' }
+          - { name: 'vet, race tests', first: 'go vet', second: 'go test -short -race' }
+          - { name: 'tests, race tests', first: 'go test -short', second: 'go test -short -race' }
+    name: commands (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache: false
+      - name: Fill, use fresh, use at seven days
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+          FIRST: ${{ matrix.first }}
+          SECOND: ${{ matrix.second }}
+          GOFLAGS: '-tags=nobadger,nomysql,nopgx'
+          GODEBUG: http2xconnect=1
+        run: |
+          cpu=$(lscpu | sed -n 's/^Model name: *//p'); go version
+          t="$RUNNER_TEMP"; untouched="$t/untouched"; export GOCACHE="$t/empty/go-build"
+          code=0; find "$(go env GOCACHE)" -type f -exec touch {} + || code=$?; echo "no folder yet: find ends with $code"
+          mkdir -p "$GOCACHE"; d=$GOCACHE
+          files() { find "$d" -type f -name '*-[ad]' | wc -l; }
+          ms() { echo $(( $(date +%s%N) / 1000000 )); }
+          count() { jq -r '[.[]|select(.Mode=="build" and (.Package//"")!="")] | map(select((.Cmd//[])|any(test("/compile ")))) as $c | "\($c|length) \(length-($c|length))"' "$1"; }
+          go mod download
+          both() {
+            echo '[]' > "$t/first.json"; echo '[]' > "$t/second.json"; a=$(ms); s1=0; s2=0
+            [ -z "$FIRST" ] || $FIRST -debug-actiongraph="$t/first.json" ./... > "$t/first.txt" 2>&1 || s1=$?
+            b=$(ms); left=$(files); c=$(ms)
+            $SECOND -debug-actiongraph="$t/second.json" ./... > "$t/second.txt" 2>&1 || s2=$?
+            e=$(ms); set -- $(count "$t/first.json") $(count "$t/second.json")
+            echo "PAIR $NAME | $say | $cpu | first $((b-a)) ms, compiled $1, kept $2 | files after it $left | second $((e-c)) ms, compiled $3, kept $4 | test packages run $(grep -E '^ok ' "$t/second.txt" | grep -vc '(cached)' || true), cached $(grep -c '(cached)' "$t/second.txt" || true) | status $s1 $s2"
+          }
+          say=filling; both
+          cp -a "$d" "$untouched"
+          printf '\nfunc changedAfterTheCacheWasSaved() int { return 1 }\n' >> modules/caddyhttp/reverseproxy/reverseproxy.go
+          for days in 0 7 0 7; do
+            rsync -a --delete "$untouched/" "$d/"; then=$(( $(date +%s) - days * 86400 - 7200 ))
+            find "$d" -exec touch -d "@$then" {} +; echo "$then" > "$d/trim.txt"; sync
+            say="$days days"; both
+          done
+
+  other-systems: # what the second line costs on Windows and on a Mac, and whether it holds
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - name: Make the cache seven days old
+        shell: bash
+        run: |
+          d=$(go env GOCACHE); then=$(( $(date +%s) - 7 * 86400 - 7200 ))
+          stamp=$(date -d "@$then" +%Y%m%d%H%M 2>/dev/null || date -r "$then" +%Y%m%d%H%M)
+          find "$d" -exec touch -t "$stamp" {} +; echo "$then" > "$d/trim.txt"
+          echo "files: $(find "$d" -type f -name '*-[ad]' | wc -l), younger than five days: $(find "$d" -type f -name '*-[ad]' -mtime -5 | wc -l)"
+      - name: The line with trim.txt
+        shell: bash
+        run: |
+          d=$(go env GOCACHE); mkdir -p "$d"; date +%s > "$d/trim.txt"
+      - name: The line with find
+        shell: bash
+        run: |
+          find "$(go env GOCACHE)" -type f -exec touch {} +
+      - name: Only the dates of the files are new
+        shell: bash
+        run: |
+          d=$(go env GOCACHE); echo $(( $(date +%s) - 7 * 86400 )) > "$d/trim.txt"
+          echo "younger than five days: $(find "$d" -type f -name '*-[ad]' -mtime -5 | wc -l)"
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, seven days old, dates set to now', change: '1' }
+
+  folder: # a module in a folder: does the line give a name of its own there too?
+    strategy: { fail-fast: false, matrix: { line: ['server/go.mod', 'server/go.*'] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: A small project with its module in a folder
+        run: |
+          mkdir server && cd server
+          printf 'module example.com/small\n\ngo 1.26\n\nrequire github.com/google/uuid v1.6.0\n' > go.mod
+          printf 'github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\ngithub.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=\n' > go.sum
+          printf 'package small\n\nimport "github.com/google/uuid"\n\nfunc ID() string { return uuid.NewString() }\n' > small.go
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: ${{ matrix.line }}
+      - run: cd server && go vet ./...

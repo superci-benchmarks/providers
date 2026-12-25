@@ -1,0 +1,73 @@
+# The same test job with a cache that is six days old. setup-go saves a cache once for each go.mod, so its files get older
+# every day, and Go deletes files of its build cache that nobody used for five days: at the end of each command that builds,
+# at most once a day (Trim in src/cmd/go/internal/cache/cache.go). What is left for the second command of the job?
+# Ran on December 25, 2026 as run 51734499771. go-cache-age.yml looks at every day from the first to the fifteenth.
+# It finds the caches that go-cache.yml saved: run that one first.
+name: go-cache-old
+on:
+  push:
+    branches: [go-cache]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+
+  six-days-old: # the test job with its own cache, build first, then the tests
+    strategy: { fail-fast: false, matrix: { include: [{ os: ubuntu-latest, try: 1 }, { os: ubuntu-latest, try: 2 }, { os: ubuntu-latest, try: 3 }, { os: windows-latest, try: 1 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - &age
+        name: Make the cache six days old
+        shell: bash
+        run: |
+          d=$(go env GOCACHE)
+          echo "last trimmed: $(cat "$d/trim.txt")"
+          find "$d" -exec touch -d '6 days ago' {} +
+          date -d '6 days ago' +%s > "$d/trim.txt"
+          echo "files: $(find "$d" -type f | wc -l), younger than five days: $(find "$d" -type f -name '*-[ad]' -mtime -5 | wc -l)"
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, six days old, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+      - &count
+        shell: bash
+        run: echo "files left $(find "$(go env GOCACHE)" -type f | wc -l)"
+
+  six-days-old-with-a-line: # the same and one line that tells Go it has just cleaned up
+    strategy: { fail-fast: false, matrix: { include: [{ os: ubuntu-latest, try: 1 }, { os: ubuntu-latest, try: 2 }, { os: ubuntu-latest, try: 3 }, { os: windows-latest, try: 1 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - *age
+      - run: d=$(go env GOCACHE); mkdir -p "$d"; date +%s > "$d/trim.txt"
+        shell: bash
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, six days old, with the line, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+      - *count
+
+  six-days-old-tests-only: # one command alone, with coverage: go test builds a small tool of its own (covdata) while the tests run, and when that ends Go cleans up
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - *age
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, six days old, tests alone', change: '1', build: 'no' }
+      - *count
