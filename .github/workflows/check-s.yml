@@ -1,0 +1,33 @@
+name: Symfony's FrankenPHP service, as it is and asked each second
+on: { push: { branches: [check-s] } }
+permissions: { contents: read }
+jobs:
+  wait:
+    name: ${{ matrix.how }}, ${{ matrix.try }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [as it is, one line]
+        try: [1, 2, 3, 4, 5]
+        include:
+          - { how: one line, options: "--health-interval 1s --health-retries 30" }
+    services:
+      # copied from symfony/symfony, .github/workflows/integration-tests.yml (branch 8.3, December 25, 2026)
+      frankenphp:
+        image: dunglas/frankenphp:1.12.1-php8.4
+        ports: ["80:80", "8681:81", "8682:82", "8683:83", "8684:84"]
+        volumes: ["${{ github.workspace }}:/symfony"]
+        env:
+          SERVER_NAME: 'http://localhost http://localhost:81 http://localhost:82 http://localhost:83 http://localhost:84'
+          CADDY_SERVER_EXTRA_DIRECTIVES: |
+            root * /symfony/public/
+        options: ${{ matrix.options }}
+    steps:
+      - name: Does it answer?
+        run: |
+          mkdir -p public; echo '<?php echo "php ".PHP_VERSION;' > public/index.php
+          for i in $(seq 1 20); do o=$(curl -s http://localhost/index.php) && [ -n "$o" ] && break; sleep 0.5; done; echo "$o after $i"
+          docker ps --format '{{.Image}} {{.Status}}'
+          docker inspect "$(docker ps -q | head -1)" --format 'started {{.State.StartedAt}} health {{json .State.Health.Log}}' | cut -c1-600
