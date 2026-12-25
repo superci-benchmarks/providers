@@ -1,0 +1,12 @@
+# TRIAL for idea 21: torchvision, uv.lock, and compiled files in the image
+name: torch3
+on: { push: { branches: [torch3] } }
+permissions: { contents: read }
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { round: [1, 2, 3] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash t.sh
