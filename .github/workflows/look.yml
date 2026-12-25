@@ -1,14 +1,29 @@
-name: One look
-on: { push: { branches: [cores] } }
+name: Second look
+# How many real cores are behind two processors, and how old the image is. Once.
+on: { push: { branches: [look2] } }
 permissions: { contents: read }
 jobs:
-  cores:
-    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-24.04-arm] } }
+  look2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { p: blacksmith, on: blacksmith-2vcpu-ubuntu-2404 }
+          - { p: groundbox, on: groundbox-2vcpu-ubuntu-2404 }
+          - { p: celesto, on: celesto-standard }
+          - { p: runloft, on: runloft-ubuntu-24.04 }
+          - { p: sengi, on: sengi-basic-2-ubuntu-2404 }
+          - { p: starsling, on: starsling-ubuntu-24.04-2 }
+          - { p: homemade, on: homemade-tiny }
+          - { p: checklane, on: checklane-2vcpu-ubuntu-2404 }
+          - { p: blacksmith-arm, on: blacksmith-2vcpu-ubuntu-2404-arm }
+          - { p: groundbox-arm, on: groundbox-2vcpu-ubuntu-2404-arm }
+    name: ${{ matrix.p }}
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: for i in 1 2 3; do node cores.js; done; taskset -c 0,1 node cores.js | sed 's/LOOK /LOOK zero_one_/'; taskset -c 0,2 node cores.js | sed 's/LOOK /LOOK zero_two_/'; lscpu | grep -E 'Model name|Thread'
+      - run: node cores.js
       - run: bash more.sh
