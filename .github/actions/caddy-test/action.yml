@@ -29,7 +29,7 @@ runs:
           git diff --stat
         fi
         # packages compiled, packages taken from the cache and the processor seconds of compiling, from Go's own list of actions
-        count() { jq -r '[.[]|select(.Mode=="build" and (.Package//"")!="")] | map(select((.Cmd//[])|any(test("[/\\\\]compile(\\.exe)? ")))) as $c | "\($c|length) \(length-($c|length)) \($c|map((.CmdUser//0)+(.CmdSys//0))|add//0|./1e9|floor)"' "$1" | tr -d '\r'; }
+        count() { jq -r '[.[]|select(.Mode=="build" and (.Package//"")!="")] | map(select((.Cmd//[])|any(test("[/\\\\]compile(\\.exe)?\"? ")))) as $c | "\($c|length) \(length-($c|length)) \($c|map((.CmdUser//0)+(.CmdSys//0))|add//0|./1e9|floor)"' "$1" | tr -d '\r'; }
         export GOTRIAL="$RUNNER_TEMP"
 
         SECONDS=0; go get -v -t -d ./...; get=$SECONDS

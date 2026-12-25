@@ -1,0 +1,74 @@
+# Three jobs more of the same trial, and one question.
+# - The first try without a cache on the Mac never got a machine: here it is again.
+# - The packages compiled on Windows were not counted: the counter did not know quoted names. One more try of two ways, with the counter repaired.
+# - Do the files of a found cache keep the dates of the day they were saved? Go looks at them when it cleans up.
+name: go-cache-more
+on:
+  push:
+    branches: [go-cache]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+
+  none:
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-latest, try: 1 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache: false
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'no cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+
+  lints:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, try: 4 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'lint cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+
+  own:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, try: 4 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - uses: ./.github/actions/caddy-test
+        with: { say: 'own cache, try ${{ matrix.try }}', change: '${{ matrix.try }}' }
+
+  dates:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '~1.27.0'
+          check-latest: true
+          cache-dependency-path: go.*
+      - shell: python
+        run: |
+          import glob, os, subprocess, time
+          d = subprocess.run(["go", "env", "GOCACHE"], capture_output=True, text=True).stdout.strip()
+          now = time.time()
+          ages = sorted((now - os.path.getmtime(f)) / 60 for f in glob.glob(os.path.join(glob.escape(d), "*", "*-[ad]")))
+          trimmed = (now - int(open(os.path.join(d, "trim.txt")).read())) / 60
+          print(f"DATES {os.environ['RUNNER_OS']}: {len(ages)} files, {ages[0]:.1f} to {ages[-1]:.1f} minutes old; Go last cleaned up {trimmed:.1f} minutes ago")
