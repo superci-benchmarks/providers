@@ -1,0 +1,17 @@
+# What commands print, in tokens. Free: a public repository on GitHub's own machines. Started by a push to a branch reads-*.
+name: Agent commands
+on:
+  push: { branches: ["reads-*"] }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reads:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { group: [git, files, github, js, npm, jest, python, rust, go, java, docker] } }
+    name: ${{ matrix.group }}
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install -q --break-system-packages tiktoken==0.12.0 && python3 measure.py ${{ matrix.group }}
