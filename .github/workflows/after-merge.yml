@@ -1,0 +1,42 @@
+name: Three jobs after the merge
+# after-merge-pr plays the pull request, after-merge-main plays main: the same lines, with the branch in place of the event
+on: { push: { branches: [after-merge-pr, after-merge-main] } }
+permissions: { contents: read }
+concurrency:
+  group: after-${{ github.ref_name }}
+  cancel-in-progress: ${{ github.ref_name != 'after-merge-main' }}
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.ref_name == 'after-merge-pr' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps: [ { run: echo tested } ]
+  e2e:
+    if: github.ref_name != 'after-merge-pr'
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps: [ { run: echo end to end } ]
+  broken:
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps: [ { run: "echo this one fails on purpose; exit 1" } ]
+  done:
+    if: always()
+    needs: [test, e2e]
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo '${{ toJSON(needs) }}'
+  done-with-a-red-one:
+    if: always()
+    needs: [test, e2e, broken]
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
