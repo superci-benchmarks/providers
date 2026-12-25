@@ -1,0 +1,7 @@
+name: Round 1l
+on: { push: { branches: ["bench-*"] } }
+permissions: { contents: read }
+jobs:
+  github-public:
+    uses: ./.github/workflows/place.yml
+    with: { place: github-public, label: "ubuntu-24.04", round: "1l", jobs: '["hugo"]' }
