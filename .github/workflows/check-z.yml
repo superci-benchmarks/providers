@@ -1,0 +1,85 @@
+# Two git dependencies of one public project, fetched as they are pinned and as copies that hold the same files in one commit.
+# Only public code is read. The copies are made on each machine and go away with it.
+name: check-z
+on:
+  push:
+    branches: [check-z]
+permissions:
+  contents: read
+env:
+  GIT_TERMINAL_PROMPT: '0'
+jobs:
+  crate:
+    name: crate ${{ matrix.os }} ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-latest]
+        n: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      CARGO_TERM_COLOR: never
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - run: ./machine.sh
+      - run: rustup toolchain install 1.100.0 --profile minimal --no-self-update
+      - run: ./crate.sh ${{ matrix.n }}
+
+  arm:
+    name: arm ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 1, first: as-it-is, second: one-commit }
+          - { n: 2, first: one-commit, second: as-it-is }
+          - { n: 3, first: as-it-is, second: one-commit }
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: '1'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+          path: ours
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          repository: zed-industries/zed
+          ref: 51241d4560e98778bbf56a645655652b45993e96
+          persist-credentials: false
+          clean: false
+          path: zed
+      - run: ours/machine.sh
+        shell: bash
+      # as in their job
+      - name: setup_cargo_config
+        working-directory: zed
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "./../.cargo" -Force
+          Copy-Item -Path "./.cargo/ci-config.toml" -Destination "./../.cargo/config.toml"
+      # in their job the toolchain comes at the start of the next step; here before both
+      - name: the toolchain
+        working-directory: zed
+        shell: pwsh
+        run: rustup toolchain install --no-self-update; cargo --version
+      - name: the copies
+        shell: bash
+        run: ours/copies.sh "$(cygpath -m "$RUNNER_TEMP")/copies"
+      - name: ${{ matrix.first }}
+        working-directory: zed
+        shell: pwsh
+        run: ../ours/arm.ps1 ${{ matrix.first }}
+      - name: ${{ matrix.second }}
+        working-directory: zed
+        shell: pwsh
+        run: ../ours/arm.ps1 ${{ matrix.second }}
