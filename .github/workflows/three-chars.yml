@@ -1,0 +1,51 @@
+name: What a cache step reads when the job ends, at real projects
+on: { push: { branches: [three-chars-2] } }
+permissions: { contents: read }
+jobs:
+  t:
+    name: ${{ matrix.p.name }}, ${{ matrix.order }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [a, b]
+        p:
+          - { name: Next.js starter, make: "npx --yes create-next-app@latest app --ts --eslint --tailwind --app --no-src-dir --import-alias '@/*' --use-npm --skip-install --disable-git --yes < /dev/null", install: "npm install --ignore-scripts --no-audit --no-fund", lock: package-lock.json, node: 24 }
+          - { name: VS Code, repo: microsoft/vscode, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 24 }
+          - { name: Storybook, repo: storybookjs/storybook, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 24 }
+          - { name: Supabase, repo: supabase/supabase, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 26 }
+          - { name: Kibana, repo: elastic/kibana, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 24 }
+          - { name: React, repo: facebook/react, install: "yarn install --ignore-scripts --frozen-lockfile", lock: yarn.lock, node: 24 }
+          - { name: Cal.com, repo: calcom/cal.com, install: "corepack enable; yarn install --mode=skip-build", lock: yarn.lock, node: 24 }
+          - { name: Docusaurus, repo: facebook/docusaurus, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 24 }
+          - { name: Vue, repo: vuejs/core, install: "corepack enable; pnpm install --ignore-scripts --frozen-lockfile", lock: pnpm-lock.yaml, node: 24 }
+          - { name: Strapi, repo: strapi/strapi, install: "corepack enable; yarn install --mode=skip-build", lock: yarn.lock, node: 24 }
+    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", CYPRESS_INSTALL_BINARY: "0", PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1", PUPPETEER_SKIP_DOWNLOAD: "1", ELECTRON_SKIP_BINARY_DOWNLOAD: "1", NG_CLI_ANALYTICS: "false" }
+    steps:
+      - if: matrix.p.repo
+        uses: actions/checkout@v6
+        with: { repository: "${{ matrix.p.repo }}", persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: "${{ matrix.p.node }}", package-manager-cache: false }
+      - if: matrix.p.make
+        run: ${{ matrix.p.make }} && shopt -s dotglob && mv app/* . && rmdir app
+      - run: mkdir -p ~/kept-a ~/kept-b; date > ~/kept-a/a; date > ~/kept-b/b
+      # the end of a job goes backwards: the step that stands last is looked at first
+      - if: matrix.order == 'a'
+        name: one file
+        uses: actions/cache@v5
+        with: { path: ~/kept-a, key: "one-${{ matrix.p.name }}-${{ matrix.order }}-${{ hashFiles(matrix.p.lock) }}" }
+      - name: everywhere
+        uses: actions/cache@v5
+        with: { path: ~/kept-b, key: "all-${{ matrix.p.name }}-${{ matrix.order }}-${{ hashFiles(format('**/{0}', matrix.p.lock)) }}" }
+      - if: matrix.order == 'b'
+        name: one file
+        uses: actions/cache@v5
+        with: { path: ~/kept-a, key: "one-${{ matrix.p.name }}-${{ matrix.order }}-${{ hashFiles(matrix.p.lock) }}" }
+      - name: install
+        run: ${{ matrix.p.install }}
+      - name: count
+        run: |
+          echo "FILES $(find . -path ./.git -prune -o -type f -print | wc -l) DIRS $(find . -path ./.git -prune -o -type d -print | wc -l) LOCKS $(find . -name '${{ matrix.p.lock }}' | wc -l)"
+          lscpu | grep 'Model name'
