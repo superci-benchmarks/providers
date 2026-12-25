@@ -1,0 +1,41 @@
+# Does `path: '**/node_modules'` come back? The folders are kept that way and by name, taken away, and asked for again.
+# Started by a push to a branch trap-*. No times: it only says what was found again. Free, on public machines.
+name: node_modules kept
+on:
+  push: { branches: ["trap-*"] }
+permissions:
+  contents: read
+jobs:
+  kept:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"name": "excalidraw", "repo": "excalidraw/excalidraw", "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "vue", "repo": "vuejs/core", "commit": "20e2eef27b04b2a2195c8cadffd3f7b00631512d", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "react-hook-form", "repo": "react-hook-form/react-hook-form", "commit": "39e152e350737a14fdbe436d57e648b692ac10f6", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "zustand", "repo": "pmndrs/zustand", "commit": "6fd8b3920fcfeab8d3b977db40e548ff66e5264b", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "jotai", "repo": "pmndrs/jotai", "commit": "b09f71ed1a9cb05e89bd5e51e2b62ff354036f6f", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "recharts", "repo": "recharts/recharts", "commit": "4fcb59c8d366b975044a12ccdba2188d3cae1c00", "install": "npm ci --ignore-scripts"}, {"name": "apollo-client", "repo": "apollographql/apollo-client", "commit": "20ccba6ee6c26d27f8b55257bb3216690d3ce5d3", "install": "npm ci --ignore-scripts"}, {"name": "prettier", "repo": "prettier/prettier", "commit": "7daf52eaa21350924c6ad5a72c614cc887edd34e", "install": "yarn install --immutable --mode=skip-build"}, {"name": "graphql-js", "repo": "graphql/graphql-js", "commit": "8a3febf159540033a2d68fc5addfd3de20ad998b", "install": "npm ci --ignore-scripts"}, {"name": "mermaid", "repo": "mermaid-js/mermaid", "commit": "ef22d26f0e006097633e95145c004f625708b6da", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "react-router", "repo": "remix-run/react-router", "commit": "be57755bccfb62233f3dbf456317a30ceadbe2b0", "install": "pnpm install --frozen-lockfile --ignore-scripts"}, {"name": "mui", "repo": "mui/material-ui", "commit": "41c2e3b51515f294832352295505549336ad2cd7", "install": "pnpm install --frozen-lockfile --ignore-scripts"}]
+    name: ${{ matrix.name }}
+    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENABLE_STRICT: "0", HUSKY: "0", YARN_ENABLE_SCRIPTS: "0" }
+    steps:
+      - uses: actions/checkout@v6
+        with: { repository: "${{ matrix.repo }}", ref: "${{ matrix.commit }}" }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - run: corepack enable && ${{ matrix.install }}
+      - id: was
+        run: |
+          count() { find . -path '*/node_modules/*' | wc -l; }; echo "all=$(count)" >> "$GITHUB_OUTPUT"
+          { echo 'tops<<END'; find . -name node_modules -prune | sed 's|^\./||'; echo END; } >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v5
+        with: { path: "**/node_modules", key: "trap-all-${{ matrix.name }}-${{ github.run_id }}" }
+      - uses: actions/cache/save@v5
+        with: { path: "${{ steps.was.outputs.tops }}", key: "trap-named-${{ matrix.name }}-${{ github.run_id }}" }
+      - run: find . -name node_modules -prune -exec rm -rf {} +
+      - id: all
+        uses: actions/cache/restore@v5
+        with: { path: "**/node_modules", key: "trap-all-${{ matrix.name }}-${{ github.run_id }}" }
+      - run: echo "TRAP ${{ matrix.name }} pattern hit=${{ steps.all.outputs.cache-hit }} files $(find . -path '*/node_modules/*' | wc -l) of ${{ steps.was.outputs.all }}"; find . -name node_modules -prune -exec rm -rf {} +
+      - id: named
+        uses: actions/cache/restore@v5
+        with: { path: "${{ steps.was.outputs.tops }}", key: "trap-named-${{ matrix.name }}-${{ github.run_id }}" }
+      - run: echo "TRAP ${{ matrix.name }} by-name hit=${{ steps.named.outputs.cache-hit }} files $(find . -path '*/node_modules/*' | wc -l) of ${{ steps.was.outputs.all }}"
+
