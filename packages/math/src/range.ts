@@ -34,7 +34,7 @@ export const rangesOverlap = (
   [b0, b1]: InclusiveRange,
 ): boolean => {
   if (a0 <= b0) {
-    return a1 >= b0;
+    return a1 > b0 + 1;
   }
 
   if (a0 >= b0) {
