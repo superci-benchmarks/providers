@@ -1,0 +1,40 @@
+# TRIAL for idea 14: the block with a database that sorts as Docker's does, against no database and the block before
+name: fiveways5
+on: { push: { branches: [fiveways5] } }
+permissions: { contents: read }
+env:
+  SORT: "select 'SORT ' || string_agg(w, ' ' order by w) from (values ('a'),('B'),('c'),('D'),('_x'),('ä'),('z')) t(w)"
+jobs:
+  none:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, ubuntu-24.04, ubuntu-26.04-arm], try: [1, 2, 3, 4] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+  block-app:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, ubuntu-24.04, ubuntu-26.04-arm], try: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 6
+    steps:
+      - run: sudo systemctl start --no-block postgresql
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - timeout-minutes: 1
+        run: |
+          until pg_isready -q; do sleep .1; done
+          sudo -u postgres psql \
+            -c "alter user postgres password 'x'" \
+            -c "create database app template template0 locale 'en_US.utf8'"
+      - run: npm run migrate && npm test
+        env:
+          DATABASE_URL: postgres://postgres:x@127.0.0.1/app
+      - run: psql postgres://postgres:x@127.0.0.1/app -At -c "$SORT"
+  ankane:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, ubuntu-24.04], try: [1, 2] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 6
+    steps:
+      - uses: ankane/setup-postgres@9a532808f26bd7aeb121293d7d2a06e3658237e3 # v1
+        with: { database: app }
+      - run: psql -h 127.0.0.1 -U runner app -At -c "$SORT"
