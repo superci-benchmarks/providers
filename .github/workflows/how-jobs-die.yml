@@ -1,0 +1,134 @@
+# Each job is one way to die and is named after it. TRIAL for ideas/20-job-deaths; written by make.py.
+# The three "alarm" steps are the conditions people paste. NAME-failure and NAME-line are two jobs that wait for it.
+# Public repository, GitHub's free runner: $0. Longest: network-cut (7 minutes) and machine-gone (10 or more: GitHub waits for the lost machine).
+name: how-jobs-die
+on:
+  push:
+    branches: [deaths2]
+permissions:
+  contents: read
+jobs:
+  command-failed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        run: |
+          exit 1
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  command-failed-failure: {needs: command-failed, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  command-failed-line: {needs: command-failed, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  step-over-its-limit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        timeout-minutes: 1
+        run: |
+          sleep 300
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  step-over-its-limit-failure: {needs: step-over-its-limit, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  step-over-its-limit-line: {needs: step-over-its-limit, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  job-over-its-limit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: dies
+        run: |
+          sleep 300
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  job-over-its-limit-failure: {needs: job-over-its-limit, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  job-over-its-limit-line: {needs: job-over-its-limit, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  memory-one-program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        run: |
+          free -m
+          tail /dev/zero
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  memory-one-program-failure: {needs: memory-one-program, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  memory-one-program-line: {needs: memory-one-program, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  memory-sixty-programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        run: |
+          free -m
+          for _ in $(seq 60); do tail /dev/zero & done
+          wait
+          free -m
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  memory-sixty-programs-failure: {needs: memory-sixty-programs, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  memory-sixty-programs-line: {needs: memory-sixty-programs, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  disk-full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        run: |
+          df -h /
+          fallocate -l "$(df --output=avail -B1 / | tail -1)" "$HOME/big" || true
+          cat /dev/zero > "$HOME/rest"
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  disk-full-failure: {needs: disk-full, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  disk-full-line: {needs: disk-full, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  machine-shut-down:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: dies
+        run: |
+          sudo shutdown -h now
+          sleep 120
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  machine-shut-down-failure: {needs: machine-shut-down, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  machine-shut-down-line: {needs: machine-shut-down, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  sibling-failed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    strategy: {matrix: {leg: [fails, lives]}}
+    steps:
+      - name: dies
+        run: |
+          sleep 30
+          [ ${{ matrix.leg }} = lives ]
+          sleep 300
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  sibling-failed-failure: {needs: sibling-failed, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  sibling-failed-line: {needs: sibling-failed, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  run-cancelled:
+    needs: [command-failed, command-failed-failure, command-failed-line, step-over-its-limit, step-over-its-limit-failure, step-over-its-limit-line, job-over-its-limit, job-over-its-limit-failure, job-over-its-limit-line, memory-one-program, memory-one-program-failure, memory-one-program-line, memory-sixty-programs, memory-sixty-programs-failure, memory-sixty-programs-line, disk-full, disk-full-failure, disk-full-line, machine-shut-down, machine-shut-down-failure, machine-shut-down-line, sibling-failed, sibling-failed-failure, sibling-failed-line]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {actions: write}
+    steps:
+      - name: dies
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh run cancel ${{ github.run_id }} -R ${{ github.repository }}
+          sleep 300
+      - {name: alarm failure(), if: failure(), run: echo heard}
+      - {name: alarm cancelled(), if: cancelled(), run: echo heard}
+      - {name: alarm always(), if: always(), run: echo heard}
+  run-cancelled-failure: {needs: run-cancelled, if: failure(), runs-on: ubuntu-slim, steps: [{run: echo heard}]}
+  run-cancelled-line: {needs: run-cancelled, if: "${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", runs-on: ubuntu-slim, steps: [{run: echo heard}]}
