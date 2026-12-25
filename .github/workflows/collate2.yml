@@ -1,0 +1,18 @@
+name: collate2
+on: push
+permissions: {}
+jobs:
+  cure:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-26.04, ubuntu-24.04, ubuntu-26.04-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: |
+          locale -a | tr '\n' ' ' | sed 's/^/LOCALES /'; echo
+          sudo systemctl start postgresql; until pg_isready -q; do sleep .1; done
+          Q="select string_agg(w, ' ' order by w) from (values ('a'),('B'),('c'),('D'),('_x'),('ä'),('z')) t(w)"
+          try() { echo "TRY $1: $2"; s=$(date +%s%N); if sudo -u postgres psql -v ON_ERROR_STOP=1 -qAt -c "$2" 2>/tmp/e; then echo "OK $1 $(( ($(date +%s%N)-s)/1000000 )) ms: $(sudo -u postgres psql -At -d "$1" -c "$Q")"; else echo "NO $1: $(head -1 /tmp/e)"; fi; }
+          try libc "create database libc template template0 locale 'en_US.utf8'"
+          try icu "create database icu template template0 locale_provider icu icu_locale 'en-US'"
+          try undc "create database undc template template0 locale_provider icu icu_locale 'und'"
+          try plain "create database plain"
