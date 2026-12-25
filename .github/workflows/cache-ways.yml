@@ -1,0 +1,43 @@
+name: Three cache cures, as printed
+on: { push: { branches: [cache-ways-before] } }
+permissions: { contents: read, packages: write }
+jobs:
+  rust:
+    name: 2, rust-cache with save-if
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --locked
+  folder:
+    name: 3, pull requests only read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/cache/restore@v6
+        id: made
+        with: { path: made, key: ways-made-1 }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: sleep 20; mkdir -p made; date > made/when
+      - run: cat made/when
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/main'
+        with: { path: made, key: ways-made-1 }
+  image:
+    name: 5, the image that main pushed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$T" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { T: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: |
+          IMAGE=ghcr.io/superci-benchmarks/cache-ways:${{ hashFiles('Dockerfile') }}
+          docker pull "$IMAGE" || docker build -t "$IMAGE" .
+          docker run --rm "$IMAGE" cat /made
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE"
