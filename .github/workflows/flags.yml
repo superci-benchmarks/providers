@@ -1,0 +1,17 @@
+name: flags
+on: { push: { branches: [flags] } }
+permissions: { contents: read }
+jobs:
+  flags:
+    name: ${{ matrix.group }} ${{ matrix.hold || 'all' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [vitest, playwright, mocha, node, mypy, phpunit, phpcs, rspec, maven, modules, ctest, nextest, deno]
+        hold: ["", "0,1", "0,2"]
+    env: { HOLD: "${{ matrix.hold }}", GROUP: "${{ matrix.group }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash trial.sh "$GROUP"
