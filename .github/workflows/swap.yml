@@ -1,0 +1,23 @@
+# Every CI speed-up, one at a time, at twelve projects. Started by a push to a branch swap-*.
+# The numbers of the post are from the private repository: ubuntu-latest is 2 CPUs there, as most people have it.
+# The same in a public repository (4 CPUs, free) is the copy anyone can open.
+name: Speed-ups
+on:
+  push: { branches: ["swap-*"] }
+permissions:
+  contents: read
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        project: [zustand, jotai, react-hook-form]
+    name: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: python3 swap.py ${{ matrix.project }} --dry --checks=types,lint,format,test,install,checkout
