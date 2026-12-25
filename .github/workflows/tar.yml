@@ -1,0 +1,13 @@
+name: why tar stops
+on: { push: { branches: ["tar-why*"] } }
+permissions: { contents: read }
+jobs:
+  why:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          tar --version | head -1; mkdir w; cd w; mkdir -p a store/pkg/node_modules; echo x > store/pkg/node_modules/f; ln -s ../store/pkg a/link
+          try() { n=$1; shift; mkdir ../out-$n; tar --posix -cf ../$n.tar -P "$@"; echo "== $n: packed in this order: $(tar -tf ../$n.tar | tr '\n' ' ')"; for p in "-P" ""; do rm -rf ../out-$n; mkdir ../out-$n; tar -xf ../$n.tar $p -C ../out-$n && r=ok || r="exit $?"; echo "   unpacked with '$p': $r"; done; }
+          printf 'a/link\na/link/node_modules\nstore\n' > ../m1; printf 'store\na/link\na/link/node_modules\n' > ../m2
+          try link-first --files-from ../m1 2>&1; try folder-first --files-from ../m2 2>&1
