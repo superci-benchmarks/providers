@@ -3,6 +3,7 @@ description: The steps of Caddy's own test job, timed, with the compiled package
 inputs:
   say: { description: written in front of the result, required: true }
   change: { description: a number written into one file before the build, required: false, default: '' }
+  build: { description: 'no leaves out the build before the tests', required: false, default: 'yes' }
 runs:
   using: composite
   steps:
@@ -11,6 +12,7 @@ runs:
       env:
         SAY: ${{ inputs.say }}
         CHANGE: ${{ inputs.change }}
+        BUILD: ${{ inputs.build }}
         GOFLAGS: '-tags=nobadger,nomysql,nopgx'
       run: |
         case "$RUNNER_OS" in
@@ -30,9 +32,10 @@ runs:
 
         SECONDS=0; go get -v -t -d ./...; get=$SECONDS
 
-        SECONDS=0; ( cd cmd/caddy && CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -v -debug-actiongraph="$GOTRIAL/build.json" ) 2>&1 | tee "$GOTRIAL/build.txt"; build=$SECONDS
+        SECONDS=0; echo '[]' > "$GOTRIAL/build.json"
+        if [ "$BUILD" = yes ]; then ( cd cmd/caddy && CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -v -debug-actiongraph="$GOTRIAL/build.json" ) 2>&1 | tee "$GOTRIAL/build.txt"; fi; build=$SECONDS
 
-        ( cd cmd/caddy && ./caddy start && ./caddy stop )
+        if [ "$BUILD" = yes ]; then ( cd cmd/caddy && ./caddy start && ./caddy stop ); fi
 
         SECONDS=0; status=0
         GODEBUG=http2xconnect=1 go test -debug-actiongraph="$GOTRIAL/tests.json" -coverprofile="cover-profile.out" -short -race ./... 2>&1 | tee "$GOTRIAL/tests.txt" || status=$?
