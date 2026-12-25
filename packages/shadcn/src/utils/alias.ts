@@ -63,3 +63,5 @@ function replaceComponentsAliasTail(alias: string, kind: "lib" | "hooks") {
 
   return ""
 }
+
+export const brokenType: number = "4321"
