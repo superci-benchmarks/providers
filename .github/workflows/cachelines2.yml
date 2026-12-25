@@ -1,0 +1,76 @@
+# TRIAL for idea 12: the blocks of lines.md exactly as printed; pushed twice (a miss, then a hit)
+name: cachelines2
+on: { push: { branches: [cachelines2] } }
+permissions: { contents: read }
+jobs:
+  npm-result:
+    strategy: { matrix: { on: [ubuntu-latest, ubuntu-26.04-arm] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        id: node
+        with:
+          node-version: 24
+      - uses: actions/cache@v6
+        id: modules
+        with:
+          path: node_modules
+          key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: npm test
+      - run: echo "hit ${{ steps.modules.outputs.cache-hit }}, node ${{ steps.node.outputs.node-version }}, $(du -sm node_modules | cut -f1) MB"
+  npm-usual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  npm-none:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+  pip-result:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.14'
+      - uses: actions/cache@v6
+        id: venv
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
+      - if: steps.venv.outputs.cache-hit != 'true'
+        run: python -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - run: .venv/bin/python -c "import django, pandas, sklearn, fastapi; print('ANSWER', django.__version__, pandas.__version__)"
+      - run: echo "hit ${{ steps.venv.outputs.cache-hit }}, python ${{ steps.python.outputs.python-version }}"
+  eslint-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: .eslintcache
+          key: eslint-${{ github.run_id }}
+          restore-keys: eslint-
+      - run: npx eslint --cache --cache-strategy content src
+      - run: ls -la .eslintcache
