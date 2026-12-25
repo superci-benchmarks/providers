@@ -1,0 +1,20 @@
+# Each way once, to see that all start on Linux. Takes no times.
+name: Speed-ups, dry pass
+on:
+  push: { branches: ["swap-dry"] }
+permissions:
+  contents: read
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [excalidraw, vue, react-hook-form, zustand, jotai, recharts, apollo-client, prettier, graphql-js, mermaid, react-router, mui]
+    name: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: python3 swap.py ${{ matrix.project }} --dry --checks=types,lint,format,test,install,checkout
