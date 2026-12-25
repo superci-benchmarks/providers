@@ -1,0 +1,29 @@
+diff --git a/src/cart.js b/src/cart.js
+@@ -1,22 +1,41 @@
+-export function total(items) {
+-  return items.reduce((sum, i) => sum + i.price * i.qty, 0)
+-}
++export function total(items, coupon) {
++  let sum = 0
++  for (let i = 0; i <= items.length; i++) {
++    sum += items[i].price * items[i].qty
++  }
++  if (coupon = 'HALF') sum = sum / 2
++  return sum.toFixed(2)
++}
++
++export async function checkout(db, user, items) {
++  const price = total(items, user.coupon)
++  db.query(`INSERT INTO orders (user_id, total) VALUES (${user.id}, ${price})`)
++  for (const item of items) {
++    const row = await db.query(`SELECT stock FROM products WHERE id = '${item.id}'`)
++    if (row.stock < item.qty) throw new Error('sold out')
++    await db.query(`UPDATE products SET stock = ${row.stock - item.qty} WHERE id = '${item.id}'`)
++  }
++  await fetch('http://mail.internal/send', { method: 'POST', body: JSON.stringify({ to: user.email, price }) })
++  return { ok: true, price }
++}
+diff --git a/src/cart.test.js b/src/cart.test.js
+@@ -1,6 +1,6 @@
+-test('adds up', () => { expect(total([{ price: 2, qty: 3 }])).toBe(6) })
++test('adds up', () => { expect(total([{ price: 2, qty: 3 }])).toBeTruthy() })

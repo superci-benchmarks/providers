@@ -1,0 +1,17 @@
+name: Models
+# Which open models does GitHub's free runner hold, and how fast are they there? A trial, once.
+on: { push: { branches: [models] } }
+permissions: { contents: read }
+jobs:
+  models:
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-24.04, ubuntu-24.04-arm]
+        set: ["qwen3.5:0.8b qwen3.5:2b qwen3.5:4b qwen3.5:9b", "gemma4:e2b gemma4:e4b gemma4:12b", "gpt-oss:20b phi4:14b"]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: "curl -fsSL https://ollama.com/install.sh | sh >/dev/null 2>&1; sleep 3; ollama --version; lscpu | grep 'Model name'; nproc; free -g | sed -n 2p; df -h / | tail -1"
+      - run: for m in ${{ matrix.set }}; do timeout 700 python3 ask.py $m || echo "MODEL $m took too long"; done
