@@ -1,0 +1,7 @@
+name: Round t1
+on: { push: { branches: ["bench-*"] } }
+permissions: { contents: read }
+jobs:
+  celesto:
+    uses: ./.github/workflows/place.yml
+    with: { place: celesto, label: "celesto-memory", round: "t1", jobs: '["nothing"]' }
